@@ -1,0 +1,1198 @@
+// API Base URL
+const API_BASE = '';
+
+// Current state
+let currentJobs = [];
+let currentResumes = [];
+let currentCandidates = [];
+let currentRankingId = null;
+let currentUser = null;
+
+// Initialize app
+document.addEventListener('DOMContentLoaded', async function() {
+    await loadCurrentUser();
+    loadStats();
+    loadJobs();
+    setupWeightValidation();
+    setupDragAndDrop();
+});
+
+// ── AUTH ─────────────────────────────────────────────────────
+async function loadCurrentUser() {
+    try {
+        const res = await fetch('/api/auth/me', { credentials: 'include' });
+        const data = await res.json();
+        if (data.success) {
+            currentUser = data.user;
+            document.getElementById('userBarName').textContent = '👤 ' + data.user.username;
+            document.getElementById('userBarRole').textContent = data.user.role === 'admin' ? '🔑 Admin' : '👁️ Viewer';
+            if (data.user.role === 'admin') {
+                document.getElementById('adminTab').style.display = '';
+            }
+        } else {
+            window.location.href = '/login';
+        }
+    } catch(e) {
+        window.location.href = '/login';
+    }
+}
+
+async function doLogout() {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    window.location.href = '/login';
+}
+
+// ── TAB MANAGEMENT ───────────────────────────────────────────
+function showTab(tabName) {
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-button').forEach(b => b.classList.remove('active'));
+
+    const contentId = tabName === 'admin' ? 'adminTab_content' : tabName + 'Tab';
+    const el = document.getElementById(contentId);
+    if (el) el.classList.add('active');
+    if (event && event.target) event.target.classList.add('active');
+
+    switch(tabName) {
+        case 'jobs':       loadJobs(); break;
+        case 'resumes':    loadJobsForSelect(); break;
+        case 'ranking':    loadJobsForRanking(); break;
+        case 'candidates': loadCandidates(); break;
+        case 'dashboard':  loadDashboard(); break;
+        case 'admin':      loadUsers(); break;
+    }
+}
+
+// Stats
+async function loadStats() {
+    try {
+        const response = await fetch(`${API_BASE}/api/stats`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const statsBar = document.getElementById('statsBar');
+            statsBar.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-value">${data.stats.total_jobs}</div>
+                    <div class="stat-label">Active Jobs</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${data.stats.total_resumes}</div>
+                    <div class="stat-label">Resumes</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${data.stats.total_candidates}</div>
+                    <div class="stat-label">Candidates</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value">${data.stats.total_rankings}</div>
+                    <div class="stat-label">Rankings</div>
+                </div>
+            `;
+        }
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+// Jobs Management
+async function loadJobs() {
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/api/jobs`);
+        const data = await response.json();
+        
+        if (data.success) {
+            currentJobs = data.jobs;
+            displayJobs(data.jobs);
+        }
+    } catch (error) {
+        showToast('Error loading jobs', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function displayJobs(jobs) {
+    const jobsList = document.getElementById('jobsList');
+    
+    if (jobs.length === 0) {
+        jobsList.innerHTML = '<p style="text-align: center; color: #999;">No jobs yet. Create your first job!</p>';
+        return;
+    }
+    
+    jobsList.innerHTML = jobs.map(job => `
+        <div class="job-card">
+            <h3 class="job-title">${job.title}</h3>
+            <div class="job-info">
+                <p>📅 Created: ${new Date(job.created_at).toLocaleDateString()}</p>
+                <p>💼 Min Experience: ${job.min_experience_years} years</p>
+                <p>🎓 Required Education: ${job.required_education}</p>
+            </div>
+            
+            <div class="job-skills">
+                <strong>Required Skills:</strong><br>
+                ${job.required_skills.map(skill => `<span class="skill-tag">${skill}</span>`).join('')}
+            </div>
+            
+            ${job.preferred_skills.length > 0 ? `
+                <div class="job-skills">
+                    <strong>Preferred Skills:</strong><br>
+                    ${job.preferred_skills.map(skill => `<span class="skill-tag" style="opacity: 0.7;">${skill}</span>`).join('')}
+                </div>
+            ` : ''}
+            
+            <div class="job-actions">
+                <button class="btn btn-primary btn-small" onclick="viewJobResumes('${job._id}')">
+                    View Resumes
+                </button>
+                <button class="btn btn-secondary btn-small" onclick="rankJobResumes('${job._id}')">
+                    Rank Now
+                </button>
+            </div>
+        </div>
+    `).join('');
+}
+
+function showCreateJobModal() {
+    document.getElementById('createJobModal').classList.add('active');
+}
+
+function closeModal() {
+    document.getElementById('createJobModal').classList.remove('active');
+}
+
+async function createJob() {
+    const title = document.getElementById('jobTitle').value;
+    const requiredSkills = document.getElementById('requiredSkills').value.split(',').map(s => s.trim()).filter(s => s);
+    const preferredSkills = document.getElementById('preferredSkills').value.split(',').map(s => s.trim()).filter(s => s);
+    const minExperience = parseFloat(document.getElementById('minExperience').value);
+    const requiredEducation = document.getElementById('requiredEducation').value;
+    const preferredEducation = document.getElementById('preferredEducation').value;
+    const keywords = document.getElementById('jobKeywords').value.split(',').map(s => s.trim()).filter(s => s);
+    const description = document.getElementById('jobDescription').value;
+    
+    if (!title || requiredSkills.length === 0) {
+        showToast('Please fill in required fields', 'error');
+        return;
+    }
+    
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/api/jobs`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                title,
+                required_skills: requiredSkills,
+                preferred_skills: preferredSkills,
+                min_experience_years: minExperience,
+                required_education: requiredEducation,
+                preferred_education: preferredEducation,
+                keywords,
+                description
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast('Job created successfully!', 'success');
+            closeModal();
+            loadJobs();
+            loadStats();
+            
+            // Clear form
+            document.getElementById('jobTitle').value = '';
+            document.getElementById('requiredSkills').value = '';
+            document.getElementById('preferredSkills').value = '';
+            document.getElementById('jobKeywords').value = '';
+            document.getElementById('jobDescription').value = '';
+        } else {
+            showToast('Error creating job: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Error creating job', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Resume Management
+async function loadJobsForSelect() {
+    try {
+        const response = await fetch(`${API_BASE}/api/jobs`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const select = document.getElementById('resumeJobSelect');
+            select.innerHTML = '<option value="">Choose a job...</option>' +
+                data.jobs.map(job => `<option value="${job._id}">${job.title}</option>`).join('');
+        }
+    } catch (error) {
+        console.error('Error loading jobs:', error);
+    }
+}
+
+// Upload Method Switching
+let selectedFile = null;
+
+function switchUploadMethod(method) {
+    // Update tab buttons
+    document.querySelectorAll('.method-tab').forEach(tab => {
+        tab.classList.remove('active');
+    });
+    event.target.classList.add('active');
+    
+    // Show/hide sections
+    if (method === 'file') {
+        document.getElementById('fileUploadSection').style.display = 'block';
+        document.getElementById('textUploadSection').style.display = 'none';
+    } else {
+        document.getElementById('fileUploadSection').style.display = 'none';
+        document.getElementById('textUploadSection').style.display = 'block';
+    }
+}
+
+// File Selection Handler
+function handleFileSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    
+    // Validate file type
+    const allowedTypes = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 
+                          'application/msword', 'text/plain'];
+    const allowedExtensions = ['.pdf', '.docx', '.doc', '.txt'];
+    const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+    
+    if (!allowedTypes.includes(file.type) && !allowedExtensions.includes(fileExtension)) {
+        showToast('Invalid file type. Please upload PDF, DOCX, DOC, or TXT files.', 'error');
+        return;
+    }
+    
+    // Validate file size (16MB)
+    if (file.size > 16 * 1024 * 1024) {
+        showToast('File is too large. Maximum size is 16MB.', 'error');
+        return;
+    }
+    
+    selectedFile = file;
+    displaySelectedFile(file);
+}
+
+function displaySelectedFile(file) {
+    const fileSize = (file.size / 1024).toFixed(2) + ' KB';
+    if (file.size > 1024 * 1024) {
+        const fileSizeMB = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+        document.getElementById('selectedFileSize').textContent = fileSizeMB;
+    } else {
+        document.getElementById('selectedFileSize').textContent = fileSize;
+    }
+    
+    document.getElementById('selectedFileName').textContent = file.name;
+    document.getElementById('uploadPlaceholder').style.display = 'none';
+    document.getElementById('fileSelected').style.display = 'block';
+}
+
+function removeFile() {
+    selectedFile = null;
+    document.getElementById('resumeFileInput').value = '';
+    document.getElementById('uploadPlaceholder').style.display = 'block';
+    document.getElementById('fileSelected').style.display = 'none';
+}
+
+// Drag and Drop Support
+function setupDragAndDrop() {
+    const dropArea = document.getElementById('fileUploadArea');
+    
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, preventDefaults, false);
+    });
+    
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropArea.addEventListener(eventName, () => {
+            dropArea.classList.add('highlight');
+        });
+    });
+    
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, () => {
+            dropArea.classList.remove('highlight');
+        });
+    });
+    
+    dropArea.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        
+        if (files.length > 0) {
+            document.getElementById('resumeFileInput').files = files;
+            handleFileSelect({ target: { files: files } });
+        }
+    });
+}
+
+// Upload Resume File
+async function uploadResumeFile() {
+    const jobId = document.getElementById('resumeJobSelect').value;
+    
+    if (!jobId) {
+        showToast('Please select a job', 'error');
+        return;
+    }
+    
+    if (!selectedFile) {
+        showToast('Please select a file to upload', 'error');
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('resume_file', selectedFile);
+    formData.append('job_id', jobId);
+    
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/api/resumes`, {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast('Resume uploaded and parsed successfully!', 'success');
+            removeFile();
+            loadStats();
+            displayResumePreview(data.resume);
+        } else {
+            showToast('Error uploading resume: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Error uploading resume: ' + error.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// Upload Resume Text (Original Method)
+async function uploadResumeText() {
+    const jobId = document.getElementById('resumeJobSelect').value;
+    const resumeText = document.getElementById('resumeText').value;
+    
+    if (!jobId || !resumeText) {
+        showToast('Please select a job and enter resume text', 'error');
+        return;
+    }
+    
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/api/resumes`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                job_id: jobId,
+                resume_text: resumeText
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast('Resume uploaded successfully!', 'success');
+            document.getElementById('resumeText').value = '';
+            loadStats();
+            displayResumePreview(data.resume);
+        } else {
+            showToast('Error uploading resume: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Error uploading resume', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function displayResumePreview(resume) {
+    const resumesList = document.getElementById('resumesList');
+    const parsed = resume.parsed_data;
+    
+    const previewHtml = `
+        <div class="resume-item">
+            <h3>✅ Resume Uploaded Successfully</h3>
+            <p><strong>Name:</strong> ${parsed.name}</p>
+            <p><strong>Email:</strong> ${parsed.email || 'Not found'}</p>
+            <p><strong>Experience:</strong> ${parsed.experience_years} years</p>
+            <p><strong>Education:</strong> ${parsed.education}</p>
+            <p><strong>Skills Found:</strong> ${parsed.skills.slice(0, 10).join(', ')}${parsed.skills.length > 10 ? '...' : ''}</p>
+        </div>
+    `;
+    
+    resumesList.innerHTML = previewHtml + resumesList.innerHTML;
+}
+
+async function viewJobResumes(jobId) {
+    showTab('resumes');
+    // Load and display resumes for this job
+}
+
+// Ranking
+async function loadJobsForRanking() {
+    try {
+        const response = await fetch(`${API_BASE}/api/jobs`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const select = document.getElementById('rankJobSelect');
+            select.innerHTML = '<option value="">Choose a job...</option>' +
+                data.jobs.map(job => `<option value="${job._id}">${job.title}</option>`).join('');
+        }
+    } catch (error) {
+        console.error('Error loading jobs:', error);
+    }
+}
+
+function loadJobForRanking() {
+    const jobId = document.getElementById('rankJobSelect').value;
+    const weightsSection = document.getElementById('weightsSection');
+    
+    if (jobId) {
+        weightsSection.style.display = 'block';
+    } else {
+        weightsSection.style.display = 'none';
+    }
+}
+
+function setupWeightValidation() {
+    const weightInputs = ['weightSkills', 'weightExperience', 'weightEducation', 'weightKeywords', 'weightAchievements'];
+    
+    weightInputs.forEach(id => {
+        document.getElementById(id).addEventListener('input', validateWeights);
+    });
+}
+
+function validateWeights() {
+    const weights = {
+        skills: parseFloat(document.getElementById('weightSkills').value) || 0,
+        experience: parseFloat(document.getElementById('weightExperience').value) || 0,
+        education: parseFloat(document.getElementById('weightEducation').value) || 0,
+        keywords: parseFloat(document.getElementById('weightKeywords').value) || 0,
+        achievements: parseFloat(document.getElementById('weightAchievements').value) || 0
+    };
+    
+    const sum = Object.values(weights).reduce((a, b) => a + b, 0);
+    const sumDisplay = document.getElementById('weightSum');
+    
+    sumDisplay.textContent = `Total Weight: ${sum.toFixed(2)} ${sum === 1.0 ? '✓' : '(must equal 1.0)'}`;
+    
+    if (Math.abs(sum - 1.0) < 0.01) {
+        sumDisplay.className = 'weight-sum valid';
+    } else {
+        sumDisplay.className = 'weight-sum invalid';
+    }
+}
+
+async function rankResumes() {
+    const jobId = document.getElementById('rankJobSelect').value;
+    
+    if (!jobId) {
+        showToast('Please select a job', 'error');
+        return;
+    }
+    
+    const weights = {
+        skills_match: parseFloat(document.getElementById('weightSkills').value),
+        experience: parseFloat(document.getElementById('weightExperience').value),
+        education: parseFloat(document.getElementById('weightEducation').value),
+        keywords: parseFloat(document.getElementById('weightKeywords').value),
+        achievements: parseFloat(document.getElementById('weightAchievements').value)
+    };
+    
+    const sum = Object.values(weights).reduce((a, b) => a + b, 0);
+    if (Math.abs(sum - 1.0) > 0.01) {
+        showToast('Weights must sum to 1.0', 'error');
+        return;
+    }
+    
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/api/rank`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                job_id: jobId,
+                weights: weights
+            })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            showToast('Ranking completed!', 'success');
+            displayRankingResults(data.results);
+            loadStats();
+            // Store ranking ID for PDF export
+            if (data.ranking && data.ranking._id) {
+                currentRankingId = data.ranking._id;
+                const exportBtn = document.getElementById('exportPdfBtn');
+                if (exportBtn) exportBtn.style.display = 'inline-flex';
+            }
+        } else {
+            showToast('Error ranking resumes: ' + data.error, 'error');
+        }
+    } catch (error) {
+        showToast('Error ranking resumes', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function displayRankingResults(results) {
+    const resultsDiv = document.getElementById('rankingResults');
+    
+    if (results.length === 0) {
+        resultsDiv.innerHTML = '<p style="text-align: center; color: #999;">No resumes to rank</p>';
+        return;
+    }
+    
+    resultsDiv.innerHTML = `
+        <h3 style="margin-bottom: 20px;">Ranking Results (${results.length} candidates)</h3>
+        ${results.map(result => {
+            const rankClass = result.rank === 1 ? 'gold' : result.rank === 2 ? 'silver' : result.rank === 3 ? 'bronze' : '';
+            
+            return `
+                <div class="candidate-card">
+                    <div class="candidate-header">
+                        <div style="display: flex; align-items: center; gap: 20px;">
+                            <div class="rank-badge ${rankClass}">#${result.rank}</div>
+                            <div class="candidate-info">
+                                <h3 class="candidate-name">${result.candidate_name}</h3>
+                                <div class="candidate-details">
+                                    ${result.email ? `📧 ${result.email} | ` : ''}
+                                    💼 ${result.years_of_experience} years | 
+                                    🎓 ${result.education_level}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="score-display">
+                            <div class="score-number">${(result.total_score * 100).toFixed(0)}</div>
+                            <div class="score-label">Overall Score</div>
+                        </div>
+                    </div>
+                    
+                    <div class="score-breakdown">
+                        <div class="score-item">
+                            <div class="score-item-value">${(result.skills_score * 100).toFixed(0)}%</div>
+                            <div class="score-item-label">Skills Match</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${result.skills_score * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="score-item">
+                            <div class="score-item-value">${(result.experience_score * 100).toFixed(0)}%</div>
+                            <div class="score-item-label">Experience</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${result.experience_score * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="score-item">
+                            <div class="score-item-value">${(result.education_score * 100).toFixed(0)}%</div>
+                            <div class="score-item-label">Education</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${result.education_score * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="score-item">
+                            <div class="score-item-value">${(result.keywords_score * 100).toFixed(0)}%</div>
+                            <div class="score-item-label">Keywords</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${result.keywords_score * 100}%"></div>
+                            </div>
+                        </div>
+                        <div class="score-item">
+                            <div class="score-item-value">${(result.achievements_score * 100).toFixed(0)}%</div>
+                            <div class="score-item-label">Achievements</div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: ${result.achievements_score * 100}%"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="explanation-section">
+                        <h4 style="margin-bottom: 10px; color: #667eea;">📝 Detailed Analysis</h4>
+                        ${Object.entries(result.explanation).map(([key, value]) => `
+                            <div class="explanation-item">
+                                <div class="explanation-title">${key.charAt(0).toUpperCase() + key.slice(1)}</div>
+                                <div>${value}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    
+                    <div class="skills-match">
+                        ${result.matched_required_skills.length > 0 ? `
+                            <div class="skill-category">
+                                <h4>✅ Matched Required Skills</h4>
+                                ${result.matched_required_skills.map(s => `<span class="skill-tag skill-matched">${s}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                        
+                        ${result.matched_preferred_skills.length > 0 ? `
+                            <div class="skill-category">
+                                <h4>⭐ Matched Preferred Skills</h4>
+                                ${result.matched_preferred_skills.map(s => `<span class="skill-tag skill-matched">${s}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                        
+                        ${result.missing_required_skills.length > 0 ? `
+                            <div class="skill-category">
+                                <h4>❌ Missing Required Skills</h4>
+                                ${result.missing_required_skills.map(s => `<span class="skill-tag skill-missing">${s}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('')}
+    `;
+}
+
+function rankJobResumes(jobId) {
+    // Switch to ranking tab and pre-select the job
+    showTab('ranking');
+    document.getElementById('rankJobSelect').value = jobId;
+    loadJobForRanking();
+}
+
+// ============================================================
+// CANDIDATES - Full Featured Management
+// ============================================================
+
+let allCandidates = [];
+
+const STATUS_CONFIG = {
+    applied:     { label: 'Applied',     color: '#3B82F6', bg: '#EFF6FF', icon: '📥' },
+    shortlisted: { label: 'Shortlisted', color: '#F59E0B', bg: '#FFFBEB', icon: '⭐' },
+    interview:   { label: 'Interview',   color: '#8B5CF6', bg: '#F5F3FF', icon: '🗓️' },
+    hired:       { label: 'Hired',       color: '#10B981', bg: '#ECFDF5', icon: '✅' },
+    rejected:    { label: 'Rejected',    color: '#EF4444', bg: '#FEF2F2', icon: '❌' }
+};
+
+function getInitials(name) {
+    if (!name) return '?';
+    return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+}
+
+function getAvatarColor(name) {
+    const colors = ['#0A2540','#1E3A5F','#047857','#D97706','#7C3AED','#DB2777','#0284C7','#DC2626'];
+    let hash = 0;
+    for (let c of (name || '')) hash = c.charCodeAt(0) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+}
+
+async function loadCandidates() {
+    showLoading();
+    try {
+        const response = await fetch(`${API_BASE}/api/candidates`);
+        const data = await response.json();
+        if (data.success) {
+            allCandidates = data.candidates;
+            renderCandidateStats(data.candidates);
+            renderCandidates(data.candidates);
+        }
+    } catch (error) {
+        showToast('Error loading candidates', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function renderCandidateStats(candidates) {
+    const counts = { total: candidates.length };
+    Object.keys(STATUS_CONFIG).forEach(s => {
+        counts[s] = candidates.filter(c => (c.status || 'applied') === s).length;
+    });
+    document.getElementById('candidateStatsRow').innerHTML = `
+        <div class="cstat-card">
+            <div class="cstat-number">${counts.total}</div>
+            <div class="cstat-label">Total</div>
+        </div>
+        ${Object.entries(STATUS_CONFIG).map(([key, cfg]) => `
+        <div class="cstat-card" style="border-top: 4px solid ${cfg.color}">
+            <div class="cstat-number" style="color:${cfg.color}">${counts[key] || 0}</div>
+            <div class="cstat-label">${cfg.icon} ${cfg.label}</div>
+        </div>`).join('')}
+    `;
+}
+
+function filterCandidates() {
+    const status = document.getElementById('statusFilter').value;
+    const search = document.getElementById('candidateSearch').value.toLowerCase();
+    const filtered = allCandidates.filter(c => {
+        const matchStatus = status === 'all' || (c.status || 'applied') === status;
+        const matchSearch = !search ||
+            (c.name || '').toLowerCase().includes(search) ||
+            (c.email || '').toLowerCase().includes(search) ||
+            (c.skills || []).join(' ').toLowerCase().includes(search);
+        return matchStatus && matchSearch;
+    });
+    renderCandidates(filtered);
+}
+
+function renderCandidates(candidates) {
+    const list = document.getElementById('candidatesList');
+    if (!candidates.length) {
+        list.innerHTML = `<div class="empty-state">
+            <div class="empty-icon">👥</div>
+            <h3>No candidates found</h3>
+            <p>Upload resumes to see candidates here</p>
+        </div>`;
+        return;
+    }
+    list.innerHTML = candidates.map(c => {
+        const status = c.status || 'applied';
+        const cfg = STATUS_CONFIG[status];
+        const initials = getInitials(c.name);
+        const avatarColor = getAvatarColor(c.name);
+        const skills = (c.skills || []).slice(0, 4);
+        const extraSkills = (c.skills || []).length - 4;
+        const noteCount = (c.notes || []).length;
+        return `
+        <div class="cand-card" data-id="${c._id}">
+            <div class="cand-card-top">
+                <div class="cand-avatar" style="background:${avatarColor}">${initials}</div>
+                <div class="cand-info">
+                    <h3 class="cand-name">${c.name || 'Unknown'}</h3>
+                    <p class="cand-email">${c.email || 'No email'}</p>
+                </div>
+                <div class="cand-status-badge" style="background:${cfg.bg};color:${cfg.color};border:1.5px solid ${cfg.color}">
+                    ${cfg.icon} ${cfg.label}
+                </div>
+            </div>
+
+            <div class="cand-meta">
+                <span class="cand-meta-item">💼 ${c.experience_years || 0} yrs exp</span>
+                <span class="cand-meta-item">🎓 ${c.education || 'N/A'}</span>
+                <span class="cand-meta-item">📅 ${c.created_at ? new Date(c.created_at).toLocaleDateString() : 'N/A'}</span>
+            </div>
+
+            <div class="cand-skills">
+                ${skills.map(s => `<span class="cand-skill-tag">${s}</span>`).join('')}
+                ${extraSkills > 0 ? `<span class="cand-skill-more">+${extraSkills} more</span>` : ''}
+            </div>
+
+            ${noteCount > 0 ? `<div class="cand-note-hint">📝 ${noteCount} note${noteCount > 1 ? 's' : ''}</div>` : ''}
+
+            <div class="cand-actions">
+                <div class="status-select-wrap">
+                    <select class="status-select" onchange="updateStatus('${c._id}', this.value)">
+                        ${Object.entries(STATUS_CONFIG).map(([key, scfg]) =>
+                            `<option value="${key}" ${status === key ? 'selected' : ''}>${scfg.icon} ${scfg.label}</option>`
+                        ).join('')}
+                    </select>
+                </div>
+                <button class="cand-btn cand-btn-notes" onclick="openNotesModal('${c._id}', '${(c.name||'').replace(/'/g,"\\'")}', ${JSON.stringify(c.notes||[]).replace(/"/g,'&quot;')})">
+                    📝 Notes ${noteCount > 0 ? `<span class="note-badge">${noteCount}</span>` : ''}
+                </button>
+                <button class="cand-btn cand-btn-profile" onclick="openProfileModal('${c._id}')">
+                    👤 Profile
+                </button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+async function updateStatus(candidateId, newStatus) {
+    try {
+        const res = await fetch(`${API_BASE}/api/candidates/${candidateId}/status`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+        });
+        const data = await res.json();
+        if (data.success) {
+            const cfg = STATUS_CONFIG[newStatus];
+            showToast(`${cfg.icon} Status updated to ${cfg.label}`, 'success');
+            // Update local data
+            const c = allCandidates.find(x => x._id === candidateId);
+            if (c) c.status = newStatus;
+            renderCandidateStats(allCandidates);
+            filterCandidates();
+        } else {
+            showToast('Error updating status', 'error');
+        }
+    } catch (e) {
+        showToast('Error updating status', 'error');
+    }
+}
+
+// ---- NOTES MODAL ----
+let currentNotesCandidate = { id: null, name: '' };
+
+function openNotesModal(id, name, notesJson) {
+    let notes = [];
+    try { notes = typeof notesJson === 'string' ? JSON.parse(notesJson.replace(/&quot;/g, '"')) : notesJson; } catch(e){}
+    currentNotesCandidate = { id, name };
+    document.getElementById('notesModalName').textContent = name;
+    document.getElementById('noteText').value = '';
+    renderExistingNotes(notes);
+    document.getElementById('notesModal').classList.add('active');
+}
+
+function renderExistingNotes(notes) {
+    const container = document.getElementById('existingNotes');
+    if (!notes || !notes.length) {
+        container.innerHTML = '<p class="no-notes">No notes yet. Add your first note above.</p>';
+        return;
+    }
+    container.innerHTML = `<h4 class="notes-heading">Previous Notes</h4>` +
+        notes.slice().reverse().map(n => `
+        <div class="note-item">
+            <p class="note-text">${n.text}</p>
+            <span class="note-date">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</span>
+        </div>`).join('');
+}
+
+function closeNotesModal() {
+    document.getElementById('notesModal').classList.remove('active');
+}
+
+async function saveNote() {
+    const text = document.getElementById('noteText').value.trim();
+    if (!text) { showToast('Please write a note first', 'error'); return; }
+    try {
+        const res = await fetch(`${API_BASE}/api/candidates/${currentNotesCandidate.id}/notes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ note: text })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast('Note saved!', 'success');
+            const c = allCandidates.find(x => x._id === currentNotesCandidate.id);
+            if (c) {
+                if (!c.notes) c.notes = [];
+                c.notes.push(data.note);
+                renderExistingNotes(c.notes);
+            }
+            document.getElementById('noteText').value = '';
+            filterCandidates();
+        }
+    } catch(e) { showToast('Error saving note', 'error'); }
+}
+
+// ---- PROFILE MODAL ----
+async function openProfileModal(candidateId) {
+    showLoading();
+    try {
+        const res = await fetch(`${API_BASE}/api/candidates/${candidateId}`);
+        const data = await res.json();
+        if (data.success) {
+            const c = data.candidate;
+            const status = c.status || 'applied';
+            const cfg = STATUS_CONFIG[status];
+            const avatarColor = getAvatarColor(c.name);
+            const initials = getInitials(c.name);
+            document.getElementById('candidateProfileContent').innerHTML = `
+                <div class="profile-header">
+                    <div class="profile-avatar" style="background:${avatarColor}">${initials}</div>
+                    <div class="profile-info">
+                        <h2 class="profile-name">${c.name || 'Unknown'}</h2>
+                        <p class="profile-email">✉️ ${c.email || 'No email provided'}</p>
+                        <div class="profile-status-badge" style="background:${cfg.bg};color:${cfg.color};border:1.5px solid ${cfg.color}">
+                            ${cfg.icon} ${cfg.label}
+                        </div>
+                    </div>
+                </div>
+                <div class="profile-grid">
+                    <div class="profile-block">
+                        <div class="profile-block-title">💼 Experience</div>
+                        <div class="profile-block-value">${c.experience_years || 0} Years</div>
+                    </div>
+                    <div class="profile-block">
+                        <div class="profile-block-title">🎓 Education</div>
+                        <div class="profile-block-value">${c.education || 'N/A'}</div>
+                    </div>
+                    <div class="profile-block">
+                        <div class="profile-block-title">📄 Resumes</div>
+                        <div class="profile-block-value">${c.resumes_count || 0} Filed</div>
+                    </div>
+                    <div class="profile-block">
+                        <div class="profile-block-title">📅 Applied</div>
+                        <div class="profile-block-value">${c.created_at ? new Date(c.created_at).toLocaleDateString() : 'N/A'}</div>
+                    </div>
+                </div>
+                <div class="profile-section">
+                    <h3 class="profile-section-title">🛠️ Skills (${(c.skills||[]).length})</h3>
+                    <div class="profile-skills">
+                        ${(c.skills || []).map(s => `<span class="cand-skill-tag">${s}</span>`).join('') || '<span style="color:#94A3B8">No skills listed</span>'}
+                    </div>
+                </div>
+                <div class="profile-section">
+                    <h3 class="profile-section-title">📝 Notes (${(c.notes||[]).length})</h3>
+                    ${(c.notes||[]).length ? (c.notes).slice().reverse().map(n => `
+                        <div class="note-item">
+                            <p class="note-text">${n.text}</p>
+                            <span class="note-date">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</span>
+                        </div>`).join('') : '<p class="no-notes">No notes yet.</p>'}
+                </div>
+                <div class="profile-section">
+                    <h3 class="profile-section-title">🔄 Update Status</h3>
+                    <div class="profile-status-grid">
+                        ${Object.entries(STATUS_CONFIG).map(([key, scfg]) => `
+                        <button class="profile-status-btn ${status === key ? 'active' : ''}"
+                            style="${status === key ? `background:${scfg.color};color:#fff;border-color:${scfg.color}` : ''}"
+                            onclick="updateStatus('${c._id}', '${key}'); closeProfileModal(); loadCandidates();">
+                            ${scfg.icon} ${scfg.label}
+                        </button>`).join('')}
+                    </div>
+                </div>
+            `;
+            document.getElementById('candidateProfileModal').classList.add('active');
+        }
+    } catch(e) { showToast('Error loading profile', 'error'); }
+    finally { hideLoading(); }
+}
+
+function closeProfileModal() {
+    document.getElementById('candidateProfileModal').classList.remove('active');
+}
+
+// ============================================================
+// Utility Functions
+// ============================================================
+function showLoading() {
+    document.getElementById('loadingOverlay').classList.add('active');
+}
+
+function hideLoading() {
+    document.getElementById('loadingOverlay').classList.remove('active');
+}
+
+function showToast(message, type = 'success') {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.className = `toast ${type} active`;
+    
+    setTimeout(() => {
+        toast.classList.remove('active');
+    }, 3000);
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+async function loadDashboard() {
+    showLoading();
+    try {
+        const res = await fetch(`${API_BASE}/api/dashboard`);
+        const data = await res.json();
+        if (!data.success) return;
+
+        // Summary cards
+        const s = data.summary;
+        document.getElementById('dashSummary').innerHTML = `
+            <div class="dash-stat"><div class="dash-stat-n">${s.total_jobs}</div><div class="dash-stat-l">Active Jobs</div></div>
+            <div class="dash-stat"><div class="dash-stat-n">${s.total_candidates}</div><div class="dash-stat-l">Total Candidates</div></div>
+            <div class="dash-stat" style="border-top-color:#F59E0B"><div class="dash-stat-n" style="color:#F59E0B">${s.shortlisted}</div><div class="dash-stat-l">⭐ Shortlisted</div></div>
+            <div class="dash-stat" style="border-top-color:#10B981"><div class="dash-stat-n" style="color:#10B981">${s.hired}</div><div class="dash-stat-l">✅ Hired</div></div>
+        `;
+
+        // Funnel chart
+        const funnel = data.funnel;
+        const maxFunnel = Math.max(...Object.values(funnel), 1);
+        const funnelColors = { applied:'#3B82F6', shortlisted:'#F59E0B', interview:'#8B5CF6', hired:'#10B981', rejected:'#EF4444' };
+        document.getElementById('funnelChart').innerHTML = Object.entries(funnel).map(([key, val]) => `
+            <div class="funnel-row">
+                <div class="funnel-label">${STATUS_CONFIG[key]?.icon || ''} ${STATUS_CONFIG[key]?.label || key}</div>
+                <div class="funnel-bar-wrap">
+                    <div class="funnel-bar" style="width:${val ? Math.max((val/maxFunnel)*100,4) : 0}%;background:${funnelColors[key]}"></div>
+                </div>
+                <div class="funnel-count">${val}</div>
+            </div>`).join('');
+
+        // Top skills chart
+        const skills = data.top_skills;
+        const maxSkill = Math.max(...skills.map(s => s.count), 1);
+        document.getElementById('skillsChart').innerHTML = skills.length ? skills.map(s => `
+            <div class="funnel-row">
+                <div class="funnel-label skill-label">${s.skill}</div>
+                <div class="funnel-bar-wrap">
+                    <div class="funnel-bar" style="width:${Math.max((s.count/maxSkill)*100,4)}%;background:#1E3A5F"></div>
+                </div>
+                <div class="funnel-count">${s.count} job${s.count>1?'s':''}</div>
+            </div>`).join('') : '<p style="color:#94A3B8;text-align:center;padding:2rem">No job data yet</p>';
+
+        // Recent rankings
+        document.getElementById('recentRankings').innerHTML = data.recent_rankings.length ?
+            `<table class="recent-table">
+                <thead><tr><th>Job</th><th>Candidates</th><th>Date</th><th>Action</th></tr></thead>
+                <tbody>${data.recent_rankings.map(r => `
+                <tr>
+                    <td><strong>${r.job_title || 'N/A'}</strong></td>
+                    <td>${r.total_candidates || 0}</td>
+                    <td>${r.created_at ? r.created_at.slice(0,10) : 'N/A'}</td>
+                    <td><button class="btn-link" onclick="downloadRankingPDF('${r._id}')">📄 Export PDF</button></td>
+                </tr>`).join('')}</tbody>
+            </table>` :
+            '<p style="color:#94A3B8;text-align:center;padding:2rem">No rankings yet</p>';
+    } catch(e) {
+        showToast('Error loading dashboard', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// ============================================================
+// PDF EXPORT
+// ============================================================
+function exportPDF() {
+    if (!currentRankingId) { showToast('Run a ranking first', 'error'); return; }
+    downloadRankingPDF(currentRankingId);
+}
+
+function downloadRankingPDF(rankingId) {
+    showToast('Generating PDF...', 'success');
+    window.open(`${API_BASE}/api/export/ranking/${rankingId}`, '_blank');
+}
+
+// ============================================================
+// BULK UPLOAD
+// ============================================================
+let bulkFiles = [];
+
+function handleBulkSelect(event) {
+    bulkFiles = Array.from(event.target.files);
+    renderBulkPreview();
+}
+
+function renderBulkPreview() {
+    const preview = document.getElementById('bulkPreview');
+    const btn = document.getElementById('bulkUploadBtn');
+    if (!bulkFiles.length) { preview.innerHTML = ''; btn.style.display = 'none'; return; }
+    btn.style.display = 'block';
+    btn.textContent = `📤 Upload ${bulkFiles.length} File${bulkFiles.length > 1 ? 's' : ''}`;
+    preview.innerHTML = `
+        <div class="bulk-file-list">
+            ${bulkFiles.map((f, i) => `
+            <div class="bulk-file-item">
+                <span class="bulk-file-icon">${f.name.endsWith('.pdf') ? '📕' : f.name.endsWith('.docx') || f.name.endsWith('.doc') ? '📘' : '📄'}</span>
+                <span class="bulk-file-name">${f.name}</span>
+                <span class="bulk-file-size">${(f.size/1024).toFixed(0)} KB</span>
+                <button class="bulk-remove" onclick="removeBulkFile(${i})">✕</button>
+            </div>`).join('')}
+        </div>`;
+}
+
+function removeBulkFile(index) {
+    bulkFiles.splice(index, 1);
+    renderBulkPreview();
+}
+
+async function doBulkUpload() {
+    const jobId = document.getElementById('resumeJobSelect').value;
+    if (!jobId) { showToast('Please select a job first', 'error'); return; }
+    if (!bulkFiles.length) { showToast('No files selected', 'error'); return; }
+
+    const formData = new FormData();
+    formData.append('job_id', jobId);
+    bulkFiles.forEach(f => formData.append('files', f));
+
+    showLoading();
+    try {
+        const res = await fetch(`${API_BASE}/api/resumes/bulk`, { method: 'POST', body: formData });
+        const data = await res.json();
+        if (data.success) {
+            const msg = `✅ ${data.uploaded} uploaded${data.failed > 0 ? `, ❌ ${data.failed} failed` : ''}`;
+            showToast(msg, data.failed > 0 ? 'error' : 'success');
+            if (data.results.failed.length) {
+                console.warn('Failed files:', data.results.failed);
+            }
+            bulkFiles = [];
+            renderBulkPreview();
+            document.getElementById('bulkInput').value = '';
+            loadStats();
+        } else {
+            showToast('Bulk upload error: ' + data.error, 'error');
+        }
+    } catch(e) {
+        showToast('Upload failed: ' + e.message, 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+// ============================================================
+// USER MANAGEMENT (Admin)
+// ============================================================
+async function loadUsers() {
+    showLoading();
+    try {
+        const res = await fetch(`${API_BASE}/api/users`, { credentials: 'include' });
+        const data = await res.json();
+        if (!data.success) { showToast('Admin access required', 'error'); return; }
+        const tbody = data.users.map(u => `
+            <tr>
+                <td><strong>${u.username}</strong></td>
+                <td><span class="role-badge role-${u.role}">${u.role === 'admin' ? '🔑 Admin' : '👁️ Viewer'}</span></td>
+                <td>${u.created_at ? u.created_at.slice(0,10) : 'N/A'}</td>
+                <td>${u.username !== (currentUser?.username) ?
+                    `<button class="btn-danger-sm" onclick="deleteUser('${u._id}', '${u.username}')">🗑️ Delete</button>` :
+                    '<span style="color:#94A3B8;font-size:0.8rem">Current user</span>'}</td>
+            </tr>`).join('');
+        document.getElementById('usersList').innerHTML = `
+            <table class="recent-table">
+                <thead><tr><th>Username</th><th>Role</th><th>Created</th><th>Actions</th></tr></thead>
+                <tbody>${tbody}</tbody>
+            </table>`;
+    } catch(e) {
+        showToast('Error loading users', 'error');
+    } finally {
+        hideLoading();
+    }
+}
+
+function showCreateUserForm() { document.getElementById('createUserForm').style.display = 'block'; }
+function hideCreateUserForm() { document.getElementById('createUserForm').style.display = 'none'; }
+
+async function createUser() {
+    const username = document.getElementById('newUsername').value.trim();
+    const password = document.getElementById('newPassword').value;
+    const role = document.getElementById('newRole').value;
+    if (!username || !password) { showToast('Username and password required', 'error'); return; }
+    try {
+        const res = await fetch(`${API_BASE}/api/users`, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, role })
+        });
+        const data = await res.json();
+        if (data.success) {
+            showToast(`User "${username}" created!`, 'success');
+            hideCreateUserForm();
+            document.getElementById('newUsername').value = '';
+            document.getElementById('newPassword').value = '';
+            loadUsers();
+        } else {
+            showToast(data.error, 'error');
+        }
+    } catch(e) { showToast('Error creating user', 'error'); }
+}
+
+async function deleteUser(userId, username) {
+    if (!confirm(`Delete user "${username}"? This cannot be undone.`)) return;
+    try {
+        const res = await fetch(`${API_BASE}/api/users/${userId}`, { method: 'DELETE', credentials: 'include' });
+        const data = await res.json();
+        if (data.success) { showToast(`User "${username}" deleted`, 'success'); loadUsers(); }
+        else showToast(data.error, 'error');
+    } catch(e) { showToast('Error deleting user', 'error'); }
+}

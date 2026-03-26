@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Explainable Resume Ranking System</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <h1>🎯 Explainable Resume Ranking System</h1>
+            <p class="subtitle">AI-Powered Resume Analysis with Transparent Scoring & MongoDB Backend</p>
+            <div class="stats-bar" id="statsBar"></div>
+        </header>
+
+        <!-- Top User Bar -->
+        <div class="user-bar">
+            <span class="user-bar-name" id="userBarName"></span>
+            <span class="user-bar-role" id="userBarRole"></span>
+            <button class="btn-logout" onclick="doLogout()">🚪 Logout</button>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="tabs">
+            <button class="tab-button active" onclick="showTab('jobs')">📋 Jobs</button>
+            <button class="tab-button" onclick="showTab('resumes')">📄 Resumes</button>
+            <button class="tab-button" onclick="showTab('ranking')">📊 Rankings</button>
+            <button class="tab-button" onclick="showTab('candidates')">👥 Candidates</button>
+            <button class="tab-button" onclick="showTab('dashboard')">📈 Dashboard</button>
+            <button class="tab-button tab-admin" id="adminTab" onclick="showTab('admin')" style="display:none">⚙️ Admin</button>
+        </div>
+
+        <!-- Jobs Tab -->
+        <div id="jobsTab" class="tab-content active">
+            <div class="section-header">
+                <h2>Job Postings</h2>
+                <button class="btn btn-primary" onclick="showCreateJobModal()">+ Create New Job</button>
+            </div>
+            
+            <div id="jobsList" class="jobs-grid"></div>
+        </div>
+
+        <!-- Resumes Tab -->
+        <div id="resumesTab" class="tab-content">
+            <div class="section-header">
+                <h2>Resume Upload & Management</h2>
+            </div>
+            
+            <div class="upload-section">
+                <div class="form-group">
+                    <label>Select Job</label>
+                    <select id="resumeJobSelect" class="form-control">
+                        <option value="">Choose a job...</option>
+                    </select>
+                </div>
+
+                <!-- Upload Method Tabs -->
+                <div class="upload-method-tabs">
+                    <button class="method-tab active" onclick="switchUploadMethod('file')">📎 Upload File</button>
+                    <button class="method-tab" onclick="switchUploadMethod('text')">📝 Paste Text</button>
+                </div>
+
+                <!-- File Upload Section -->
+                <div id="fileUploadSection" class="upload-method-section">
+                    <div class="file-upload-area" id="fileUploadArea">
+                        <input type="file" id="resumeFileInput" accept=".pdf,.docx,.doc,.txt" style="display: none;" onchange="handleFileSelect(event)">
+                        <div class="upload-placeholder" id="uploadPlaceholder" onclick="document.getElementById('resumeFileInput').click()">
+                            <div class="upload-icon">📄</div>
+                            <h3>Click to upload or drag and drop</h3>
+                            <p>Supported formats: PDF, DOCX, DOC, TXT</p>
+                            <p style="font-size: 0.875rem; color: #999; margin-top: 8px;">Maximum file size: 16MB</p>
+                        </div>
+                        <div class="file-selected" id="fileSelected" style="display: none;">
+                            <div class="file-info">
+                                <span class="file-icon">📄</span>
+                                <div class="file-details">
+                                    <div class="file-name" id="selectedFileName"></div>
+                                    <div class="file-size" id="selectedFileSize"></div>
+                                </div>
+                                <button class="btn-remove" onclick="removeFile()">✕</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-large" onclick="uploadResumeFile()">📤 Upload Resume File</button>
+                </div>
+
+                <!-- Text Upload Section -->
+                <div id="textUploadSection" class="upload-method-section" style="display: none;">
+                    <div class="form-group">
+                        <label>Resume Text</label>
+                        <textarea id="resumeText" class="form-control resume-textarea" 
+                            placeholder="Paste resume text here...
+
+Example:
+John Doe
+john.doe@email.com
+
+Experience: 6 years in software development
+
+Skills: Python, Django, PostgreSQL, Git, Docker, AWS
+
+Education: Master of Science in Computer Science"></textarea>
+                    </div>
+                    <button class="btn btn-primary btn-large" onclick="uploadResumeText()">📤 Upload Resume Text</button>
+                </div>
+
+                <!-- Bulk Upload -->
+                <div class="bulk-upload-wrap">
+                    <div class="bulk-divider"><span>— or bulk upload multiple resumes —</span></div>
+                    <div class="bulk-drop" id="bulkDrop" onclick="document.getElementById('bulkInput').click()">
+                        <input type="file" id="bulkInput" accept=".pdf,.docx,.doc,.txt" multiple style="display:none" onchange="handleBulkSelect(event)">
+                        <span class="bulk-icon">📂</span>
+                        <strong>Bulk Upload</strong>
+                        <span>Click to select multiple files (PDF, DOCX, TXT)</span>
+                    </div>
+                    <div id="bulkPreview" class="bulk-preview"></div>
+                    <button class="btn btn-primary" id="bulkUploadBtn" style="display:none;width:100%;margin-top:1rem" onclick="doBulkUpload()">📤 Upload All Files</button>
+                </div>
+            </div>
+
+            <div id="resumesList" class="resumes-list"></div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="dashboardTab" class="tab-content">
+            <div class="section-header">
+                <h2>Analytics Dashboard</h2>
+                <span class="section-badge">Live Data</span>
+            </div>
+            <div class="dash-summary" id="dashSummary"></div>
+            <div class="dash-charts">
+                <div class="dash-card">
+                    <h3 class="dash-card-title">🔄 Hiring Funnel</h3>
+                    <div id="funnelChart" class="funnel-chart"></div>
+                </div>
+                <div class="dash-card">
+                    <h3 class="dash-card-title">🛠️ Top Skills in Demand</h3>
+                    <div id="skillsChart" class="skills-chart"></div>
+                </div>
+            </div>
+            <div class="dash-card dash-full">
+                <h3 class="dash-card-title">📋 Recent Rankings</h3>
+                <div id="recentRankings"></div>
+            </div>
+        </div>
+
+        <!-- Admin Tab -->
+        <div id="adminTab_content" class="tab-content">
+            <div class="section-header">
+                <h2>⚙️ Admin Panel</h2>
+                <button class="btn btn-primary" onclick="showCreateUserForm()">+ Add User</button>
+            </div>
+            <div id="createUserForm" class="admin-form" style="display:none">
+                <h3>Create New User</h3>
+                <div class="admin-form-grid">
+                    <div class="form-group"><label>Username</label><input type="text" id="newUsername" class="form-control" placeholder="username"></div>
+                    <div class="form-group"><label>Password</label><input type="password" id="newPassword" class="form-control" placeholder="password"></div>
+                    <div class="form-group"><label>Role</label>
+                        <select id="newRole" class="form-control">
+                            <option value="viewer">Viewer (read-only)</option>
+                            <option value="admin">Admin (full access)</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex;gap:1rem;margin-top:1rem">
+                    <button class="btn btn-secondary" onclick="hideCreateUserForm()">Cancel</button>
+                    <button class="btn btn-primary" onclick="createUser()">Create User</button>
+                </div>
+            </div>
+            <div id="usersList" class="users-table-wrap"></div>
+        </div>
+
+        <!-- Ranking Tab -->
+        <div id="rankingTab" class="tab-content">
+            <div class="section-header">
+                <h2>Resume Ranking</h2>
+            </div>
+
+            <div class="ranking-controls">
+                <div class="form-group">
+                    <label>Select Job to Rank</label>
+                    <select id="rankJobSelect" class="form-control" onchange="loadJobForRanking()">
+                        <option value="">Choose a job...</option>
+                    </select>
+                </div>
+
+                <div class="weights-section" id="weightsSection" style="display: none;">
+                    <h3>Scoring Weights</h3>
+                    <div class="weights-grid">
+                        <div class="weight-input">
+                            <label>Skills Match</label>
+                            <input type="number" id="weightSkills" value="0.35" step="0.05" min="0" max="1" class="form-control">
+                        </div>
+                        <div class="weight-input">
+                            <label>Experience</label>
+                            <input type="number" id="weightExperience" value="0.25" step="0.05" min="0" max="1" class="form-control">
+                        </div>
+                        <div class="weight-input">
+                            <label>Education</label>
+                            <input type="number" id="weightEducation" value="0.15" step="0.05" min="0" max="1" class="form-control">
+                        </div>
+                        <div class="weight-input">
+                            <label>Keywords</label>
+                            <input type="number" id="weightKeywords" value="0.15" step="0.05" min="0" max="1" class="form-control">
+                        </div>
+                        <div class="weight-input">
+                            <label>Achievements</label>
+                            <input type="number" id="weightAchievements" value="0.10" step="0.05" min="0" max="1" class="form-control">
+                        </div>
+                    </div>
+                    <div id="weightSum" class="weight-sum"></div>
+
+                    <button class="btn btn-primary btn-large" onclick="rankResumes()">🚀 Rank Resumes</button>
+                    <button class="btn btn-export" id="exportPdfBtn" style="display:none" onclick="exportPDF()">📄 Export PDF Report</button>
+                </div>
+            </div>
+
+            <div id="rankingResults" class="ranking-results"></div>
+        </div>
+
+        <!-- Candidates Tab -->
+        <div id="candidatesTab" class="tab-content">
+            <div class="section-header">
+                <h2>Candidate Database</h2>
+                <div class="section-actions">
+                    <div class="filter-bar">
+                        <select id="statusFilter" class="form-control filter-select" onchange="filterCandidates()">
+                            <option value="all">All Statuses</option>
+                            <option value="applied">Applied</option>
+                            <option value="shortlisted">Shortlisted</option>
+                            <option value="interview">Interview</option>
+                            <option value="hired">Hired</option>
+                            <option value="rejected">Rejected</option>
+                        </select>
+                        <input type="text" id="candidateSearch" class="form-control filter-search" placeholder="🔍 Search candidates..." oninput="filterCandidates()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats Row -->
+            <div class="candidate-stats-row" id="candidateStatsRow"></div>
+
+            <!-- Candidates Grid -->
+            <div id="candidatesList" class="candidates-grid"></div>
+        </div>
+    </div>
+
+    <!-- Candidate Profile Modal -->
+    <div id="candidateProfileModal" class="modal">
+        <div class="modal-content modal-large">
+            <span class="close" onclick="closeProfileModal()">&times;</span>
+            <div id="candidateProfileContent"></div>
+        </div>
+    </div>
+
+    <!-- Notes Modal -->
+    <div id="notesModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeNotesModal()">&times;</span>
+            <h2>📝 Candidate Notes</h2>
+            <p class="modal-subtext" id="notesModalName"></p>
+            <div class="form-group" style="margin-top:1.5rem">
+                <label>Add Note</label>
+                <textarea id="noteText" class="form-control" rows="4" placeholder="Write your notes about this candidate..."></textarea>
+            </div>
+            <div id="existingNotes" class="existing-notes"></div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeNotesModal()">Close</button>
+                <button class="btn btn-primary" onclick="saveNote()">Save Note</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Job Modal -->
+    <div id="createJobModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2>Create New Job</h2>
+            
+            <div class="form-group">
+                <label>Job Title *</label>
+                <input type="text" id="jobTitle" class="form-control" placeholder="e.g., Senior Python Developer">
+            </div>
+
+            <div class="form-group">
+                <label>Required Skills (comma-separated) *</label>
+                <input type="text" id="requiredSkills" class="form-control" placeholder="e.g., python, django, sql">
+            </div>
+
+            <div class="form-group">
+                <label>Preferred Skills (comma-separated)</label>
+                <input type="text" id="preferredSkills" class="form-control" placeholder="e.g., aws, docker">
+            </div>
+
+            <div class="form-group">
+                <label>Minimum Years of Experience *</label>
+                <input type="number" id="minExperience" class="form-control" min="0" step="0.5" value="3">
+            </div>
+
+            <div class="form-group">
+                <label>Required Education *</label>
+                <select id="requiredEducation" class="form-control">
+                    <option value="high school">High School</option>
+                    <option value="associate">Associate Degree</option>
+                    <option value="bachelor" selected>Bachelor's Degree</option>
+                    <option value="master">Master's Degree</option>
+                    <option value="phd">PhD</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Preferred Education</label>
+                <select id="preferredEducation" class="form-control">
+                    <option value="">None</option>
+                    <option value="bachelor">Bachelor's Degree</option>
+                    <option value="master">Master's Degree</option>
+                    <option value="phd">PhD</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Keywords (comma-separated)</label>
+                <input type="text" id="jobKeywords" class="form-control" placeholder="e.g., backend, api, microservices">
+            </div>
+
+            <div class="form-group">
+                <label>Job Description</label>
+                <textarea id="jobDescription" class="form-control" rows="4" 
+                    placeholder="Full job description..."></textarea>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="createJob()">Create Job</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <p>Processing...</p>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block breadcrumb %}Admin{% endblock %}
+
+{% block extra_css %}
+<style>
+    .users-card { background:var(--white); box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:var(--radius-lg);box-shadow:var(--shadow);overflow:hidden; }
+    .users-table { width:100%;border-collapse:collapse; }
+    .users-table th { text-align:left;font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;padding:12px 18px;border-bottom:1.5px solid var(--border);background:rgba(255,255,255,0.04); }
+    .users-table td { padding:13px 18px;font-size:0.855rem;color:var(--text2);border-bottom:1px solid var(--border); }
+    .users-table tr:last-child td { border-bottom:none; }
+    .users-table tr:hover td { background:rgba(255,255,255,0.04); }
+    .role-badge { font-size:0.67rem;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:0.04em; }
+    .role-admin { background:rgba(212,38,192,0.1);color:var(--accent); }
+    .role-viewer { background:var(--surface2);color:var(--muted); }
+
+    .create-card { background:var(--white); box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;box-shadow:var(--shadow);margin-bottom:20px; }
+    .create-card-title { font-size:0.95rem;font-weight:700;color:#fff;margin-bottom:16px; }
+    .form-row { display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="page-title">⚙️ Admin Panel</div>
+        <div class="page-subtitle">Manage users and system access</div>
+    </div>
+    <button class="btn btn-primary" onclick="toggleCreateForm()">+ Add User</button>
+</div>
+
+<div class="create-card" id="createForm" style="display:none">
+    <div class="create-card-title">Create New User</div>
+    <div class="form-row">
+        <div class="form-group" style="margin:0"><label>Username</label><input type="text" id="newUsername" class="form-control" placeholder="username"></div>
+        <div class="form-group" style="margin:0"><label>Password</label><input type="password" id="newPassword" class="form-control" placeholder="password"></div>
+        <div class="form-group" style="margin:0"><label>Role</label>
+            <select id="newRole" class="form-control">
+                <option value="viewer">Viewer (read-only)</option>
+                <option value="admin">Admin (full access)</option>
+            </select>
+        </div>
+    </div>
+    <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="toggleCreateForm()">Cancel</button>
+        <button class="btn btn-primary" onclick="createUser()">Create User</button>
+    </div>
+</div>
+
+<div class="users-card">
+    {% if users %}
+    <table class="users-table">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Role</th>
+                <th>Created</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="usersBody">
+            {% for u in users %}
+            <tr id="userRow{{ u._id }}">
+                <td><strong style="color:var(--text)">{{ u.username }}</strong></td>
+                <td><span class="role-badge role-{{ u.role }}">{{ u.role }}</span></td>
+                <td>{{ u.created_at[:10] if u.created_at else '—' }}</td>
+                <td>
+                    {% if u.username != current_user.username %}
+                    <button class="btn btn-danger" style="font-size:0.78rem;padding:5px 12px" onclick="deleteUser('{{ u._id }}')">Delete</button>
+                    {% else %}
+                    <span style="font-size:0.78rem;color:var(--muted)">You</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center;padding:50px;color:var(--muted);font-size:0.875rem">No users found.</div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleCreateForm() {
+    const f = document.getElementById('createForm');
+    f.style.display = f.style.display === 'none' ? '' : 'none';
+}
+
+async function createUser() {
+    const username = document.getElementById('newUsername').value.trim();
+    const password = document.getElementById('newPassword').value;
+    const role = document.getElementById('newRole').value;
+    if (!username || !password) { showToast('❌ Username and password required'); return; }
+    showLoading();
+    try {
+        const res = await fetch('/api/users', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username, password, role}) });
+        const d = await res.json();
+        if (d.success) { showToast('✅ User created!'); setTimeout(() => location.reload(), 800); }
+        else showToast('❌ ' + d.error);
+    } catch(e) { showToast('❌ Error'); } finally { hideLoading(); }
+}
+
+async function deleteUser(id) {
+    if (!confirm('Delete this user?')) return;
+    showLoading();
+    try {
+        const res = await fetch(`/api/users/${id}`, { method:'DELETE' });
+        const d = await res.json();
+        if (d.success) { showToast('✅ User deleted'); document.getElementById('userRow'+id)?.remove(); }
+        else showToast('❌ ' + d.error);
+    } catch(e) { showToast('❌ Error'); } finally { hideLoading(); }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ResumeAI{% endblock %} — ResumeAI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: transparent;
+            --white: rgba(15, 8, 30, 0.55);
+            --surface2: rgba(20, 10, 40, 0.45);
+            --border: rgba(255,255,255,0.07);
+            --border2: rgba(255,255,255,0.12);
+            --accent: #d426c0;
+            --accent-light: rgba(212,38,192,0.15);
+            --accent-hover: #b01fa3;
+            --green: #ff2d78;
+            --green-light: rgba(255,45,120,0.12);
+            --amber: #FFB84D;
+            --amber-light: rgba(255,184,77,0.12);
+            --red: #FF6B6B;
+            --red-light: rgba(255,107,107,0.12);
+            --blue: #c026d3;
+            --blue-light: rgba(192,38,211,0.12);
+            --purple: #ff2d78;
+            --purple-light: rgba(255,45,120,0.12);
+            --text: #E8EAF0;
+            --text2: #C4C9D4;
+            --muted: #6B7280;
+            --muted2: #4B5563;
+            --sidebar-w: 228px;
+            --font: 'Plus Jakarta Sans', sans-serif;
+            --radius: 12px;
+            --radius-lg: 16px;
+            --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        body { font-family: var(--font); color: var(--text); min-height: 100vh; display: flex;
+            background-image: url('/static/bg-new.png');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: rgba(10, 0, 25, 0.38);
+            z-index: 0;
+            pointer-events: none;
+        }
+        .sidebar, .main-content, .main-wrap { position: relative; z-index: 1; }
+
+        /* ── SIDEBAR ── */
+        .sidebar {
+            width: var(--sidebar-w);
+            min-width: var(--sidebar-w);
+            height: 100vh;
+            background: rgba(30, 5, 35, 0.55);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid rgba(255,255,255,0.12);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            left: 0; top: 0;
+            z-index: 200;
+            box-shadow: 4px 0 30px rgba(0,0,0,0.4);
+        }
+
+        .sidebar-logo {
+            padding: 22px 20px 18px;
+            border-bottom: 1px solid var(--border);
+            background: transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-mark {
+            width: 34px; height: 34px;
+            background: var(--accent);
+            border-radius: 9px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+        }
+
+        .logo-text { font-size: 1.05rem; font-weight: 800; color: var(--text); letter-spacing: -0.4px; }
+        .logo-text span { color: var(--accent); }
+
+        .sidebar-nav { flex: 1; padding: 10px 10px; overflow-y: auto; }
+
+        .nav-section { margin-bottom: 4px; }
+        .nav-label { font-size: 0.65rem; font-weight: 700; color: var(--muted2); text-transform: uppercase; letter-spacing: 0.09em; padding: 10px 10px 5px; }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            width: 100%;
+            padding: 9px 12px;
+            border-radius: 9px;
+            text-decoration: none;
+            font-size: 0.855rem;
+            font-weight: 500;
+            color: var(--muted);
+            transition: all 0.15s;
+            margin-bottom: 1px;
+            position: relative;
+        }
+
+        .nav-link:hover { background: var(--surface2); color: var(--text); }
+
+        .nav-link.active {
+            background: var(--accent-light);
+            color: #a5a0ff;
+            font-weight: 600;
+        }
+
+        .nav-icon { font-size: 1rem; width: 20px; text-align: center; flex-shrink: 0; }
+
+        .nav-badge {
+            margin-left: auto;
+            background: var(--accent-light);
+            color: var(--accent);
+            font-size: 0.65rem;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 20px;
+            min-width: 22px;
+            text-align: center;
+        }
+
+        .nav-link.active .nav-badge { background: rgba(79,70,229,0.18); }
+
+        .sidebar-footer {
+            padding: 12px;
+            border-top: 1px solid var(--border);
+        }
+
+        .user-pill {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--bg);
+        }
+
+        .avatar {
+            width: 30px; height: 30px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #ff2d78, #c026d3);
+            display: flex; align-items: center; justify-content: center;
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .user-info { flex: 1; min-width: 0; }
+        .user-name { font-size: 0.8rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-role { font-size: 0.68rem; color: var(--muted); }
+
+        .logout-form { margin: 0; }
+        .logout-btn {
+            background: none; border: none; cursor: pointer; font-family: var(--font);
+            color: var(--muted2); font-size: 0.85rem; padding: 5px 6px;
+            border-radius: 7px; transition: all 0.15s; line-height: 1;
+        }
+        .logout-btn:hover { color: var(--red); background: var(--red-light); }
+
+        /* ── MAIN ── */
+        .main {
+            margin-left: var(--sidebar-w);
+            flex: 1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── TOPBAR ── */
+        .topbar {
+            height: 56px;
+            background: rgba(30, 5, 35, 0.50);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(255,255,255,0.10);
+            display: flex;
+            align-items: center;
+            padding: 0 28px;
+            gap: 10px;
+            position: sticky; top: 0;
+            z-index: 100;
+            box-shadow: 0 1px 0 rgba(255,255,255,0.05);
+        }
+
+        .breadcrumb { display: flex; align-items: center; gap: 7px; font-size: 0.84rem; }
+        .bc-home { color: var(--muted); font-weight: 500; text-decoration: none; transition: color 0.15s; }
+        .bc-home:hover { color: var(--accent); }
+        .bc-sep { color: var(--muted2); }
+        .bc-cur { color: var(--text); font-weight: 600; }
+
+        .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+        .topbar-stat {
+            display: flex; align-items: center; gap: 5px;
+            padding: 5px 11px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 8px;
+            font-size: 0.78rem;
+            color: var(--muted);
+        }
+        .topbar-stat strong { color: var(--text); font-weight: 700; }
+
+        /* ── PAGE CONTENT ── */
+        .page-content {
+            padding: 28px;
+            flex: 1;
+        }
+
+        .page-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            margin-bottom: 26px;
+        }
+
+        .page-title { font-size: 1.3rem; font-weight: 800; color: var(--text); letter-spacing: -0.4px; margin-bottom: 3px; }
+        .page-subtitle { font-size: 0.82rem; color: var(--muted); }
+
+        /* ── BUTTONS ── */
+        .btn {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 9px 18px; border-radius: 9px;
+            font-size: 0.855rem; font-weight: 600;
+            cursor: pointer; transition: all 0.15s;
+            border: none; font-family: var(--font); text-decoration: none;
+        }
+        .btn-primary { background: linear-gradient(135deg, #ff2d78, #c026d3); color: #fff; box-shadow: 0 2px 8px rgba(212,38,192,0.35); }
+        .btn-primary:hover { background: linear-gradient(135deg, #e91e63, #a21caf); box-shadow: 0 4px 14px rgba(212,38,192,0.5); }
+        .btn-secondary { background: var(--white); color: var(--text2); border: 1px solid var(--border); }
+        .btn-secondary:hover { background: var(--bg); border-color: var(--border2); }
+        .btn-ghost { background: none; color: var(--muted); border: 1px solid var(--border); }
+        .btn-ghost:hover { color: var(--text); border-color: var(--border2); }
+        .btn-danger { background: var(--red-light); color: var(--red); border: 1px solid #FECACA; }
+        .btn-large { width: 100%; justify-content: center; padding: 11px; }
+
+        /* ── FORM CONTROLS ── */
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text2); margin-bottom: 6px; }
+        .form-control {
+            width: 100%; background: var(--surface2);
+            border: 1.5px solid var(--border); border-radius: 9px;
+            padding: 9px 13px; color: var(--text);
+            font-family: var(--font); font-size: 0.875rem;
+            transition: border-color 0.15s; outline: none;
+        }
+        .form-control:focus { border-color: #d426c0; box-shadow: 0 0 0 3px rgba(212,38,192,0.12); }
+        .form-control option { background: var(--white); }
+        textarea.form-control { resize: vertical; min-height: 110px; }
+
+        /* ── CARD ── */
+        .card {
+            background: rgba(30, 5, 35, 0.50);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        .card-body { padding: 22px; }
+
+        /* ── MODALS ── */
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.3); backdrop-filter: blur(3px); align-items: center; justify-content: center; }
+        .modal.show { display: flex !important; }
+        .modal-content { background: rgba(20, 10, 40, 0.80); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255,255,255,0.15); border-radius: 20px; padding: 28px; max-width: 540px; width: 90%; max-height: 88vh; overflow-y: auto; position: relative; box-shadow: 0 25px 60px rgba(0,0,0,0.6); animation: popIn 0.22s cubic-bezier(0.34,1.56,0.64,1); }
+        .modal-content.modal-lg { max-width: 780px; }
+        @keyframes popIn { from { transform: scale(0.94) translateY(12px); opacity: 0; } to { transform: scale(1) translateY(0); opacity: 1; } }
+        .modal-title { font-size: 1.1rem; font-weight: 800; color: var(--text); margin-bottom: 18px; letter-spacing: -0.3px; }
+        .modal-close { position: absolute; right: 16px; top: 16px; background: var(--surface2); border: none; color: var(--muted); cursor: pointer; width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 1rem; transition: all 0.15s; }
+        .modal-close:hover { background: var(--border); color: var(--text); }
+        .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+        .modal-subtext { color: var(--muted); font-size: 0.84rem; margin-bottom: 14px; }
+
+        /* ── LOADING / TOAST ── */
+        #loadingOverlay { display: none; position: fixed; z-index: 2000; inset: 0; background: rgba(12,14,20,0.75); backdrop-filter: blur(4px); align-items: center; justify-content: center; flex-direction: column; gap: 10px; }
+        #loadingOverlay.active { display: flex; }
+        .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: #d426c0; border-radius: 50%; animation: spin 0.75s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        #loadingOverlay p { color: var(--muted); font-size: 0.84rem; font-weight: 500; }
+
+        #toast { position: fixed; bottom: 20px; right: 20px; background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; font-size: 0.84rem; color: #fff; z-index: 3000; transform: translateY(70px); opacity: 0; transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1); max-width: 300px; box-shadow: var(--shadow-lg); }
+        #toast.show { transform: translateY(0); opacity: 1; }
+
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+
+        /* ── GRID HELPERS ── */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+        .grid-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+    <a href="/" class="sidebar-logo">
+        <div class="logo-mark">🎯</div>
+        <span class="logo-text">Resume<span>AI</span></span>
+    </a>
+
+    <nav class="sidebar-nav">
+        <div class="nav-section">
+            <div class="nav-label">Overview</div>
+            <a href="/" class="nav-link {% if active_page == 'home' %}active{% endif %}">
+                <span class="nav-icon">🏠</span> Home
+            </a>
+        </div>
+
+        <div class="nav-section">
+            <div class="nav-label">Workspace</div>
+            <a href="/jobs" class="nav-link {% if active_page == 'jobs' %}active{% endif %}">
+                <span class="nav-icon">📋</span> Job Postings
+                <span class="nav-badge" id="navJobs">{{ stats.total_jobs or '—' }}</span>
+            </a>
+            <a href="/resumes" class="nav-link {% if active_page == 'resumes' %}active{% endif %}">
+                <span class="nav-icon">📄</span> Resumes
+                <span class="nav-badge" id="navResumes">{{ stats.total_resumes or '—' }}</span>
+            </a>
+            <a href="/ranking" class="nav-link {% if active_page == 'ranking' %}active{% endif %}">
+                <span class="nav-icon">📊</span> Rankings
+            </a>
+            <a href="/candidates" class="nav-link {% if active_page == 'candidates' %}active{% endif %}">
+                <span class="nav-icon">👥</span> Candidates
+                <span class="nav-badge" id="navCandidates">{{ stats.total_candidates or '—' }}</span>
+            </a>
+            <a href="/analytics" class="nav-link {% if active_page == 'analytics' %}active{% endif %}">
+                <span class="nav-icon">📈</span> Analytics
+            </a>
+        </div>
+
+        {% if current_user and current_user.role == 'admin' %}
+        <div class="nav-section">
+            <div class="nav-label">System</div>
+            <a href="/admin" class="nav-link {% if active_page == 'admin' %}active{% endif %}">
+                <span class="nav-icon">⚙️</span> Admin
+            </a>
+        </div>
+        {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="user-pill">
+            <div class="avatar">{{ current_user.username[0].upper() if current_user else '?' }}</div>
+            <div class="user-info">
+                <div class="user-name">{{ current_user.username if current_user else 'Guest' }}</div>
+                <div class="user-role">{{ current_user.role.title() if current_user else '' }}</div>
+            </div>
+            <form class="logout-form" action="/logout" method="post">
+                <button class="logout-btn" title="Logout">🚪</button>
+            </form>
+        </div>
+    </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+    <!-- Topbar -->
+    <div class="topbar">
+        <div class="breadcrumb">
+            <a href="/" class="bc-home">Home</a>
+            {% if active_page != 'home' %}
+            <span class="bc-sep">›</span>
+            <span class="bc-cur">{% block breadcrumb %}{% endblock %}</span>
+            {% endif %}
+        </div>
+        <div class="topbar-right">
+            <div class="topbar-stat">💼 <strong>{{ stats.total_jobs or 0 }}</strong> Jobs</div>
+            <div class="topbar-stat">📄 <strong>{{ stats.total_resumes or 0 }}</strong> Resumes</div>
+            <button class="btn btn-primary" onclick="openModal('createJobModal')">+ New Job</button>
+        </div>
+    </div>
+
+    <!-- Page Content -->
+    <div class="page-content">
+        {% block content %}{% endblock %}
+    </div>
+</div>
+
+<!-- CREATE JOB MODAL (shared across all pages) -->
+<div id="createJobModal" class="modal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeModal('createJobModal')">✕</button>
+        <div class="modal-title">Create New Job</div>
+        <div class="form-group"><label>Job Title *</label><input type="text" id="jobTitle" class="form-control" placeholder="e.g., Senior Python Developer"></div>
+        <div class="form-group"><label>Required Skills (comma-separated) *</label><input type="text" id="requiredSkills" class="form-control" placeholder="python, django, sql"></div>
+        <div class="form-group"><label>Preferred Skills (comma-separated)</label><input type="text" id="preferredSkills" class="form-control" placeholder="aws, docker"></div>
+        <div class="grid-2">
+            <div class="form-group"><label>Min. Years Experience *</label><input type="number" id="minExperience" class="form-control" min="0" step="0.5" value="3"></div>
+            <div class="form-group"><label>Required Education *</label>
+                <select id="requiredEducation" class="form-control">
+                    <option value="high school">High School</option>
+                    <option value="associate">Associate Degree</option>
+                    <option value="bachelor" selected>Bachelor's Degree</option>
+                    <option value="master">Master's Degree</option>
+                    <option value="phd">PhD</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group"><label>Preferred Education</label>
+            <select id="preferredEducation" class="form-control">
+                <option value="">None</option>
+                <option value="bachelor">Bachelor's Degree</option>
+                <option value="master">Master's Degree</option>
+                <option value="phd">PhD</option>
+            </select>
+        </div>
+        <div class="form-group"><label>Keywords (comma-separated)</label><input type="text" id="jobKeywords" class="form-control" placeholder="backend, api, microservices"></div>
+        <div class="form-group"><label>Job Description</label><textarea id="jobDescription" class="form-control" rows="4" placeholder="Full job description..."></textarea></div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal('createJobModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="createJob()">Create Job</button>
+        </div>
+    </div>
+</div>
+
+<!-- NOTES MODAL -->
+<div id="notesModal" class="modal">
+    <div class="modal-content">
+        <button class="modal-close" onclick="closeModal('notesModal')">✕</button>
+        <div class="modal-title">📝 Candidate Notes</div>
+        <p class="modal-subtext" id="notesModalName"></p>
+        <div class="form-group"><label>Add Note</label><textarea id="noteText" class="form-control" rows="4" placeholder="Write your notes..."></textarea></div>
+        <div id="existingNotes" style="margin-top:14px;display:flex;flex-direction:column;gap:8px"></div>
+        <div class="modal-actions">
+            <button class="btn btn-ghost" onclick="closeModal('notesModal')">Close</button>
+            <button class="btn btn-primary" onclick="saveNote()">Save Note</button>
+        </div>
+    </div>
+</div>
+
+<!-- CANDIDATE PROFILE MODAL -->
+<div id="candidateProfileModal" class="modal">
+    <div class="modal-content modal-lg">
+        <button class="modal-close" onclick="closeModal('candidateProfileModal')">✕</button>
+        <div id="candidateProfileContent"></div>
+    </div>
+</div>
+
+<div id="loadingOverlay"><div class="spinner"></div><p>Processing...</p></div>
+<div id="toast"></div>
+
+<script>
+    const API_BASE = '';
+    let currentUser = {{ current_user | tojson if current_user else 'null' }};
+
+    function openModal(id) {
+        document.getElementById(id).classList.add('show');
+    }
+    function closeModal(id) {
+        document.getElementById(id).classList.remove('show');
+    }
+    // Legacy compat
+    function showModal(id) { openModal(id); }
+
+    function showLoading() { document.getElementById('loadingOverlay').classList.add('active'); }
+    function hideLoading() { document.getElementById('loadingOverlay').classList.remove('active'); }
+
+    function showToast(msg, duration=3000) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), duration);
+    }
+
+    async function createJob() {
+        const title = document.getElementById('jobTitle').value.trim();
+        const reqSkills = document.getElementById('requiredSkills').value.split(',').map(s=>s.trim()).filter(Boolean);
+        const prefSkills = document.getElementById('preferredSkills').value.split(',').map(s=>s.trim()).filter(Boolean);
+        const minExp = parseFloat(document.getElementById('minExperience').value) || 0;
+        const reqEdu = document.getElementById('requiredEducation').value;
+        const prefEdu = document.getElementById('preferredEducation').value;
+        const keywords = document.getElementById('jobKeywords').value.split(',').map(s=>s.trim()).filter(Boolean);
+        const desc = document.getElementById('jobDescription').value.trim();
+
+        if (!title || reqSkills.length === 0) { showToast('❌ Title and required skills are mandatory'); return; }
+
+        showLoading();
+        try {
+            const res = await fetch('/api/jobs', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title, required_skills: reqSkills, preferred_skills: prefSkills, min_experience_years: minExp, required_education: reqEdu, preferred_education: prefEdu, keywords, description: desc })
+            });
+            const data = await res.json();
+            if (data.success) {
+                showToast('✅ Job created!');
+                closeModal('createJobModal');
+                setTimeout(() => window.location.href = '/jobs', 800);
+            } else { showToast('❌ ' + data.error); }
+        } catch(e) { showToast('❌ Network error'); } finally { hideLoading(); }
+    }
+
+    async function doLogout() {
+        await fetch('/api/auth/logout', { method: 'POST' });
+        window.location.href = '/login';
+    }
+
+    // Candidate notes (shared)
+    let _notesCandidate = null;
+    function openNotesModal(id, name) {
+        _notesCandidate = id;
+        document.getElementById('notesModalName').textContent = name;
+        document.getElementById('noteText').value = '';
+        document.getElementById('existingNotes').innerHTML = '<div style="color:var(--muted);font-size:0.82rem;text-align:center;padding:10px">Loading...</div>';
+        openModal('notesModal');
+        fetch(`/api/candidates/${id}`).then(r=>r.json()).then(d=>{
+            if (d.success) {
+                const notes = d.candidate.notes || [];
+                const el = document.getElementById('existingNotes');
+                el.innerHTML = notes.length ? notes.map(n=>`<div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;font-size:0.82rem;color:var(--text2)">${n.text}<span style="display:block;font-size:0.72rem;color:var(--muted);margin-top:4px">${n.created_at ? new Date(n.created_at).toLocaleString() : ''}</span></div>`).join('') : '<div style="color:var(--muted);font-size:0.82rem;text-align:center;padding:10px">No notes yet.</div>';
+            }
+        });
+    }
+    async function saveNote() {
+        const text = document.getElementById('noteText').value.trim();
+        if (!text || !_notesCandidate) return;
+        const res = await fetch(`/api/candidates/${_notesCandidate}/notes`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({note: text}) });
+        const d = await res.json();
+        if (d.success) { showToast('✅ Note saved'); closeModal('notesModal'); }
+    }
+
+    async function openProfileModal(id) {
+        openModal('candidateProfileModal');
+        document.getElementById('candidateProfileContent').innerHTML = '<div style="text-align:center;padding:40px;color:var(--muted)">Loading...</div>';
+        const res = await fetch(`/api/candidates/${id}`);
+        const d = await res.json();
+        if (d.success) {
+            const c = d.candidate;
+            document.getElementById('candidateProfileContent').innerHTML = `
+                <div class="modal-title">👤 ${c.name}</div>
+                <p style="color:var(--muted);font-size:0.84rem;margin-bottom:16px">${c.email || 'No email'}</p>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+                    <div style="background:var(--bg);border-radius:10px;padding:12px"><div style="font-size:0.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:4px">Experience</div><div style="font-weight:700;color:var(--text)">${c.experience_years || 0} years</div></div>
+                    <div style="background:var(--bg);border-radius:10px;padding:12px"><div style="font-size:0.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:4px">Education</div><div style="font-weight:700;color:var(--text)">${c.education || 'N/A'}</div></div>
+                </div>
+                <div style="background:var(--bg);border-radius:10px;padding:12px;margin-bottom:16px">
+                    <div style="font-size:0.72rem;color:var(--muted);font-weight:600;text-transform:uppercase;margin-bottom:8px">Skills</div>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px">${(c.skills||[]).map(s=>`<span style="background:var(--accent-light);color:var(--accent);padding:3px 9px;border-radius:20px;font-size:0.75rem;font-weight:600">${s}</span>`).join('')}</div>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:flex-end">
+                    <button class="btn btn-ghost" onclick="openNotesModal('${c._id}','${c.name}');closeModal('candidateProfileModal')">📝 Notes</button>
+                    <button class="btn btn-ghost" onclick="closeModal('candidateProfileModal')">Close</button>
+                </div>`;
+        }
+    }
+
+    // Close modals on outside click
+    document.querySelectorAll('.modal').forEach(m => {
+        m.addEventListener('click', e => { if (e.target === m) m.classList.remove('show'); });
+    });
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

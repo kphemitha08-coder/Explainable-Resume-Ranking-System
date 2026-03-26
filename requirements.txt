@@ -1,0 +1,340 @@
+# 📎 File Upload Feature - User Guide
+
+## ✨ Good News! File Upload is Already Built-In!
+
+Your Explainable Resume Ranking System **already supports file uploads**! You can upload resumes as files instead of pasting text.
+
+---
+
+## 📄 Supported File Formats
+
+✅ **PDF Files** (.pdf) - Most common resume format  
+✅ **Microsoft Word** (.docx, .doc) - Word documents  
+✅ **Text Files** (.txt) - Plain text resumes  
+
+**Maximum File Size:** 16MB per file
+
+---
+
+## 🚀 How to Use File Upload
+
+### **Step 1: Go to Resumes Tab**
+Click on the **"📄 Resumes"** tab in the navigation
+
+### **Step 2: Select Job**
+Choose which job this resume is for from the dropdown
+
+### **Step 3: Choose Upload Method**
+You'll see two tabs:
+- **📎 Upload File** (default) ← Use this!
+- **📝 Paste Text** (alternative)
+
+### **Step 4: Upload Your File**
+
+**Option A - Drag & Drop:**
+1. Drag your resume file from your computer
+2. Drop it into the upload area
+3. You'll see the file name appear
+4. Click **"📤 Upload Resume File"**
+
+**Option B - Click to Browse:**
+1. Click anywhere in the upload area
+2. Browse and select your resume file
+3. You'll see the file name and size
+4. Click **"📤 Upload Resume File"**
+
+### **Step 5: See Results**
+The system will:
+- Extract text from your file
+- Parse candidate information
+- Show you a preview
+- Store in database
+
+---
+
+## 🎯 Example Walkthrough
+
+```
+1. Open application: http://localhost:5000
+2. Click "Resumes" tab
+3. Select job: "Senior Python Developer"
+4. Drag "john_doe_resume.pdf" into upload zone
+5. Click "Upload Resume File"
+6. See success message:
+   
+   ✅ Resume uploaded successfully!
+   
+   Name: John Doe
+   Email: john.doe@email.com
+   Experience: 6 years
+   Education: Master's
+   Skills: python, django, sql, docker, aws...
+```
+
+---
+
+## 💻 What You See in the UI
+
+### **Upload Area (Empty):**
+```
+┌─────────────────────────────────────────┐
+│  📎 Upload File    📝 Paste Text        │
+├─────────────────────────────────────────┤
+│                                          │
+│              📄                          │
+│   Click to upload or drag and drop      │
+│                                          │
+│  Supported: PDF, DOCX, DOC, TXT         │
+│  Maximum file size: 16MB                 │
+│                                          │
+└─────────────────────────────────────────┘
+```
+
+### **After Selecting File:**
+```
+┌─────────────────────────────────────────┐
+│  📄 john_doe_resume.pdf                 │
+│     2.3 MB                          ✕   │
+└─────────────────────────────────────────┘
+
+     📤 Upload Resume File
+```
+
+### **After Upload Success:**
+```
+✅ Resume Uploaded Successfully
+
+Name: John Doe
+Email: john.doe@email.com
+Experience: 6 years
+Education: Master of Science
+Skills Found: python, django, postgresql...
+```
+
+---
+
+## ⚙️ How It Works Technically
+
+### **Backend Processing:**
+
+1. **File Received** → Server receives the file
+2. **Validation** → Checks file type and size
+3. **Text Extraction:**
+   - PDF files → PyPDF2 library extracts text
+   - DOCX files → python-docx library extracts text
+   - TXT files → Direct text reading
+4. **Parsing** → ResumeParser extracts:
+   - Name, email, skills
+   - Experience, education
+   - Achievements
+5. **Storage** → Saves to MongoDB
+6. **Cleanup** → Deletes temporary file
+7. **Response** → Sends parsed data back
+
+### **Required Python Packages:**
+```
+PyPDF2==3.0.1          # PDF text extraction
+python-docx==1.1.0     # Word document extraction
+Werkzeug==3.0.1        # File upload handling
+```
+
+Already included in `requirements.txt`!
+
+---
+
+## 🐛 Common Issues & Solutions
+
+### **Issue: "Module PyPDF2 not found"**
+**Solution:**
+```bash
+pip install -r requirements.txt
+```
+Or individually:
+```bash
+pip install PyPDF2 python-docx
+```
+
+### **Issue: "File too large"**
+**Solution:** File must be under 16MB
+- Compress PDF online
+- Remove images
+- Use smaller file
+
+### **Issue: "Text not extracted properly"**
+**Solution:** PDF might be scanned image
+- Use OCR tool first
+- Or use "Paste Text" method instead
+- Copy text manually and paste
+
+### **Issue: "Upload button not working"**
+**Solution:** Check:
+1. File is selected
+2. Job is selected from dropdown
+3. File size under 16MB
+4. Supported file format
+
+---
+
+## 📋 Checklist Before Uploading
+
+- [ ] Application is running (`python app.py`)
+- [ ] Browser is at http://localhost:5000
+- [ ] On "Resumes" tab
+- [ ] Job selected from dropdown
+- [ ] "Upload File" tab is active
+- [ ] File is PDF, DOCX, DOC, or TXT
+- [ ] File size under 16MB
+
+---
+
+## 💡 Pro Tips
+
+### **For Best Results:**
+
+1. **Use Text-Based PDFs**
+   - Not scanned images
+   - Searchable text
+   - Standard fonts
+
+2. **Clean Formatting**
+   - Simple layout
+   - Clear sections
+   - Standard formatting
+
+3. **File Names**
+   - Use descriptive names
+   - Avoid special characters
+   - Example: `john_doe_resume.pdf`
+
+4. **Fallback Method**
+   - If upload fails, use "Paste Text" tab
+   - Both methods work perfectly
+   - Same result either way
+
+---
+
+## 🎬 Quick Demo Steps
+
+### **Try It Now (30 seconds):**
+
+1. **Start server:** `python app.py`
+2. **Open browser:** http://localhost:5000
+3. **Create test job:**
+   - Click "Create New Job"
+   - Title: "Test Position"
+   - Skills: python, java
+   - Save
+4. **Upload test resume:**
+   - Go to Resumes tab
+   - Select "Test Position"
+   - Drag any PDF resume
+   - Click Upload
+5. **See it work!**
+   - Preview appears
+   - Data extracted
+   - Stored in database
+
+---
+
+## 📸 Screenshots Guide
+
+### **Step 1: Resumes Tab**
+Look for the upload area with:
+- 📎 Upload File (tab)
+- Drag and drop zone
+- File type indicators
+
+### **Step 2: Drag File**
+Drag your resume PDF/DOCX over the upload area:
+- Area highlights
+- Drop indicator appears
+
+### **Step 3: File Selected**
+See your file details:
+- File name
+- File size
+- Remove button (✕)
+- Upload button appears
+
+### **Step 4: Upload Complete**
+Success message with preview:
+- Candidate name
+- Email
+- Skills list
+- Experience
+- Education
+
+---
+
+## 🔄 Alternative: Paste Text Method
+
+If file upload doesn't work or you prefer text:
+
+1. Click **"📝 Paste Text"** tab
+2. Paste resume text into textarea
+3. Click **"Upload Resume Text"**
+4. Same result!
+
+Both methods give identical results - choose what you prefer!
+
+---
+
+## ✅ Verification Steps
+
+### **Test Everything Works:**
+
+1. **Check packages:**
+```bash
+python -c "import PyPDF2; import docx; print('✅ Ready!')"
+```
+
+2. **Check uploads folder:**
+```bash
+# Should exist in project root
+ls uploads/
+```
+
+3. **Check server logs:**
+```bash
+# After upload, should see:
+"File uploaded successfully"
+"Text extracted from PDF"
+```
+
+4. **Check MongoDB:**
+```bash
+# Resume should appear in database
+# Check Candidates tab
+```
+
+---
+
+## 🎉 You're All Set!
+
+The file upload feature is:
+- ✅ Fully implemented
+- ✅ Already in your code
+- ✅ Ready to use right now
+- ✅ No changes needed
+
+**Just run the application and start uploading resume files!**
+
+---
+
+## 📞 Need Help?
+
+If you encounter issues:
+
+1. Check that all packages are installed
+2. Verify file format (PDF, DOCX, TXT)
+3. Ensure file size under 16MB
+4. Try "Paste Text" method as fallback
+5. Check browser console (F12) for errors
+
+**The feature is working - just make sure packages are installed!**
+
+```bash
+pip install -r requirements.txt
+```
+
+Then upload away! 📎✨

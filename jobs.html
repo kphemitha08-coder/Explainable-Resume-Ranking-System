@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Candidates{% endblock %}
+{% block breadcrumb %}Candidates{% endblock %}
+
+{% block extra_css %}
+<style>
+    .filter-row { display:flex;align-items:center;gap:10px;margin-bottom:22px;flex-wrap:wrap; }
+    .filter-row select, .filter-row input { width:auto; }
+    .filter-search { width:220px !important; }
+
+    .status-pills { display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px; }
+    .status-pill { padding:5px 14px;border-radius:20px;font-size:0.78rem;font-weight:600;border:1.5px solid var(--border);background:var(--white);cursor:pointer;transition:all 0.15s;color:var(--muted); }
+    .status-pill.active, .status-pill:hover { background:var(--accent);color:#fff;border-color:var(--accent); }
+
+    .candidates-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px; }
+
+    .candidate-card { background:var(--white); box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1.5px solid var(--border);border-radius:var(--radius-lg);padding:20px;box-shadow:var(--shadow);transition:all 0.2s; }
+    .candidate-card:hover { border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 24px rgba(108,99,255,0.2); }
+
+    .cc-top { display:flex;align-items:flex-start;gap:12px;margin-bottom:12px; }
+    .cc-avatar { width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem;font-weight:700;flex-shrink:0; }
+    .cc-name { font-size:0.9rem;font-weight:700;color:#fff;line-height:1.3; }
+    .cc-email { font-size:0.74rem;color:var(--muted);margin-top:2px; }
+    .cc-status { margin-left:auto; }
+
+    .status-badge { font-size:0.67rem;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:0.04em; }
+    .st-applied { background:#EFF6FF;color:var(--blue); }
+    .st-shortlisted { background:var(--amber-light);color:var(--amber); }
+    .st-interview { background:var(--purple-light);color:var(--purple); }
+    .st-hired { background:var(--green-light);color:var(--green); }
+    .st-rejected { background:var(--red-light);color:var(--red); }
+
+    .cc-meta { display:flex;gap:10px;margin-bottom:10px;font-size:0.76rem;color:var(--muted); }
+    .cc-skills { display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px; }
+    .cc-skill { background:var(--accent-light);color:var(--accent);padding:2px 7px;border-radius:20px;font-size:0.68rem;font-weight:600; }
+
+    .cc-actions { display:flex;gap:6px; }
+    .cc-btn { flex:1;padding:7px;border-radius:8px;border:1px solid var(--border);background:none;cursor:pointer;font-family:var(--font);font-size:0.75rem;font-weight:600;color:var(--muted);transition:all 0.15s;text-align:center; }
+    .cc-btn:hover { background:var(--accent-light);color:var(--accent);border-color:rgba(212,38,192,0.3); }
+
+    .status-select { font-size:0.72rem;padding:4px 8px;border-radius:7px;border:1px solid var(--border);background:none;font-family:var(--font);color:var(--text2);cursor:pointer;width:100%; }
+
+    .empty-state { text-align:center;padding:80px 20px;color:var(--muted); }
+    .empty-icon { font-size:3rem;margin-bottom:14px; }
+    .empty-title { font-size:1.1rem;font-weight:700;color:#fff;margin-bottom:6px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="page-title">👥 Candidates</div>
+        <div class="page-subtitle">{{ candidates|length }} total candidate{{ 's' if candidates|length != 1 else '' }}</div>
+    </div>
+</div>
+
+<!-- Summary pills -->
+<div class="status-pills">
+    <span class="status-pill active" onclick="filterStatus('all', this)">All ({{ candidates|length }})</span>
+    {% set statuses = ['applied', 'shortlisted', 'interview', 'hired', 'rejected'] %}
+    {% for s in statuses %}
+        {% set count = candidates | selectattr('status', 'equalto', s) | list | length %}
+        <span class="status-pill" onclick="filterStatus('{{ s }}', this)">{{ s.title() }} ({{ count }})</span>
+    {% endfor %}
+</div>
+
+<!-- Search -->
+<div class="filter-row">
+    <input type="text" class="form-control filter-search" id="searchInput" placeholder="🔍 Search by name or email..." oninput="filterCandidates()">
+</div>
+
+{% if candidates %}
+<div class="candidates-grid" id="candidatesGrid">
+    {% for c in candidates %}
+    <div class="candidate-card" data-status="{{ c.status or 'applied' }}" data-name="{{ c.name|lower }}" data-email="{{ c.email|lower }}">
+        <div class="cc-top">
+            <div class="cc-avatar">{{ c.name[0].upper() if c.name else '?' }}</div>
+            <div style="flex:1;min-width:0">
+                <div class="cc-name">{{ c.name or 'Unknown' }}</div>
+                <div class="cc-email">{{ c.email or 'No email' }}</div>
+            </div>
+            <div class="cc-status">
+                <span class="status-badge st-{{ c.status or 'applied' }}">{{ (c.status or 'applied').title() }}</span>
+            </div>
+        </div>
+        <div class="cc-meta">
+            <span>⏱ {{ c.experience_years or 0 }} yrs</span>
+            <span>🎓 {{ c.education or 'N/A' }}</span>
+        </div>
+        {% if c.skills %}
+        <div class="cc-skills">
+            {% for skill in c.skills[:5] %}<span class="cc-skill">{{ skill }}</span>{% endfor %}
+            {% if c.skills|length > 5 %}<span class="cc-skill" style="background:var(--surface2);color:var(--muted)">+{{ c.skills|length - 5 }}</span>{% endif %}
+        </div>
+        {% endif %}
+        <div class="cc-actions">
+            <button class="cc-btn" onclick="openProfileModal('{{ c._id }}')">👤 Profile</button>
+            <button class="cc-btn" onclick="openNotesModal('{{ c._id }}','{{ c.name }}')">📝 Notes</button>
+            <select class="status-select" onchange="updateStatus('{{ c._id }}', this.value)">
+                {% for s in ['applied','shortlisted','interview','hired','rejected'] %}
+                <option value="{{ s }}" {% if c.status == s %}selected{% endif %}>{{ s.title() }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <div class="empty-icon">👥</div>
+    <div class="empty-title">No candidates yet</div>
+    <div style="font-size:0.875rem;margin-bottom:20px">Upload resumes to see candidates appear here.</div>
+    <a href="/resumes" class="btn btn-primary">📤 Upload Resumes</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function updateStatus(id, status) {
+    try {
+        const res = await fetch(`/api/candidates/${id}/status`, { method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({status}) });
+        const d = await res.json();
+        if (d.success) showToast('✅ Status updated to ' + status);
+        else showToast('❌ ' + d.error);
+    } catch(e) { showToast('❌ Error'); }
+}
+
+let currentStatusFilter = 'all';
+
+function filterStatus(status, el) {
+    currentStatusFilter = status;
+    document.querySelectorAll('.status-pill').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    filterCandidates();
+}
+
+function filterCandidates() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    document.querySelectorAll('.candidate-card').forEach(card => {
+        const matchStatus = currentStatusFilter === 'all' || card.dataset.status === currentStatusFilter;
+        const matchSearch = !q || card.dataset.name.includes(q) || card.dataset.email.includes(q);
+        card.style.display = (matchStatus && matchSearch) ? '' : 'none';
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+/* ============================================
+   THEME 3: Warm Gradient Sunrise
+   Friendly, energetic, creative vibe
+   ============================================ */
+
+:root {
+    /* Warm Orange/Peach Theme */
+    --primary-900: #9A3412;
+    --primary-800: #C2410C;
+    --primary-700: #EA580C;
+    --primary-600: #F97316;
+    --accent-600: #F59E0B;  /* Amber */
+    --accent-700: #D97706;
+    
+    /* Warm neutrals */
+    --surface-white: #FFFBF5;
+    --gray-50: #FFF7ED;
+    --gray-100: #FFEDD5;
+    --gray-200: #FED7AA;
+    --gray-500: #78716C;
+    --gray-700: #44403C;
+    --gray-800: #292524;
+    --gray-900: #1C1917;
+}
+
+body {
+    background: linear-gradient(135deg, #FFF7ED 0%, #FFEDD5 50%, #FED7AA 100%);
+}
+
+/* Header - Warm sunset gradient */
+.header {
+    background: 
+        linear-gradient(135deg, #C2410C 0%, #EA580C 50%, #F97316 100%),
+        url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=1600&q=80') center/cover;
+    background-blend-mode: overlay;
+}
+
+/* Stats - Warm cards with gradient borders */
+.stat-item {
+    background: #FFFBF5;
+    border: 2px solid transparent;
+    border-image: linear-gradient(135deg, #F97316, #F59E0B) 1;
+    border-radius: 18px;
+}
+.stat-value {
+    background: linear-gradient(135deg, #EA580C, #F59E0B);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+}
+
+/* Buttons - Orange gradient */
+.btn-primary {
+    background: linear-gradient(135deg, #F97316 0%, #F59E0B 100%);
+    border: none;
+    box-shadow: 0 6px 20px rgba(249, 115, 22, 0.3);
+}
+.btn-primary:hover {
+    background: linear-gradient(135deg, #EA580C 0%, #D97706 100%);
+    box-shadow: 0 8px 30px rgba(249, 115, 22, 0.4);
+}
+
+/* Tabs - Gradient underline */
+.tab-button.active {
+    background: linear-gradient(135deg, #F97316, #F59E0B);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    border-bottom: 3px solid #F97316;
+}
+
+/* Cards - Soft shadows with warm tint */
+.job-card, .cand-card {
+    background: #FFFBF5;
+    border: 1px solid #FFEDD5;
+    box-shadow: 0 4px 16px rgba(249, 115, 22, 0.08);
+}
+.job-card:hover, .cand-card:hover {
+    border-color: #F97316;
+    box-shadow: 0 8px 24px rgba(249, 115, 22, 0.15);
+    transform: translateY(-4px);
+}
+
+/* Accent elements - Warm highlights */
+.rank-badge.gold {
+    background: linear-gradient(135deg, #F59E0B, #FCD34D);
+}
+.cand-status-badge {
+    background: linear-gradient(135deg, #FED7AA, #FFEDD5);
+    color: #9A3412;
+}
+
+/* Color scheme summary */
+/* Primary: Orange (#F97316)
+   Accent: Amber (#F59E0B)
+   Background: Warm peach gradient
+   Cards: Cream white
+   Vibe: Energetic, friendly, creative */

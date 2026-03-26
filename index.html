@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block breadcrumb %}Analytics{% endblock %}
+
+{% block extra_css %}
+<style>
+    .summary-row { display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px; }
+    .sum-tile { background:var(--white); box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 22px;box-shadow:var(--shadow);text-align:center; }
+    .sum-val { font-size:2rem;font-weight:800;color:#fff;line-height:1; }
+    .sum-label { font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;margin-top:5px; }
+
+    .charts-row { display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px; }
+    .chart-card { background:var(--white); box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow); }
+    .chart-title { font-size:0.875rem;font-weight:700;color:#fff;margin-bottom:18px; }
+    .full-card { background:var(--white); box-shadow:0 2px 8px rgba(0,0,0,0.3);border:1px solid var(--border);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow); }
+
+    /* Funnel */
+    .funnel-bars { display:flex;flex-direction:column;gap:10px; }
+    .funnel-row { display:flex;align-items:center;gap:10px; }
+    .funnel-label { width:90px;font-size:0.78rem;color:var(--text2);font-weight:600;text-transform:capitalize;flex-shrink:0; }
+    .funnel-track { flex:1;height:28px;background:rgba(255,255,255,0.06);border-radius:7px;overflow:hidden;position:relative; }
+    .funnel-fill { height:100%;border-radius:7px;display:flex;align-items:center;padding-left:10px;font-size:0.75rem;font-weight:700;color:#fff;transition:width 0.8s ease; }
+    .funnel-count { width:36px;font-size:0.82rem;font-weight:700;color:var(--text);text-align:right;flex-shrink:0; }
+
+    /* Skills */
+    .skills-list { display:flex;flex-direction:column;gap:8px; }
+    .skill-row { display:flex;align-items:center;gap:10px; }
+    .skill-name { width:100px;font-size:0.78rem;color:var(--text2);font-weight:600;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+    .skill-track { flex:1;height:8px;background:rgba(255,255,255,0.06);border-radius:4px;overflow:hidden; }
+    .skill-fill { height:100%;border-radius:4px;background:var(--accent); }
+    .skill-count { width:28px;font-size:0.75rem;color:var(--muted);text-align:right;flex-shrink:0; }
+
+    /* Recent rankings */
+    .rankings-table { width:100%;border-collapse:collapse; }
+    .rankings-table th { text-align:left;font-size:0.72rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;padding:8px 12px;border-bottom:1.5px solid var(--border); }
+    .rankings-table td { padding:11px 12px;font-size:0.84rem;color:var(--text2);border-bottom:1px solid var(--border); }
+    .rankings-table tr:last-child td { border-bottom:none; }
+    .rankings-table tr:hover td { background:rgba(255,255,255,0.04); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <div class="page-title">📈 Analytics</div>
+        <div class="page-subtitle">Live recruitment metrics and insights</div>
+    </div>
+    <span style="background:var(--green-light);color:var(--green);font-size:0.72rem;font-weight:700;padding:4px 12px;border-radius:20px;text-transform:uppercase;letter-spacing:0.04em;">Live</span>
+</div>
+
+<!-- Summary -->
+<div class="summary-row">
+    <div class="sum-tile">
+        <div class="sum-val">{{ summary.total_jobs or 0 }}</div>
+        <div class="sum-label">Active Jobs</div>
+    </div>
+    <div class="sum-tile">
+        <div class="sum-val">{{ summary.total_candidates or 0 }}</div>
+        <div class="sum-label">Candidates</div>
+    </div>
+    <div class="sum-tile">
+        <div class="sum-val">{{ summary.shortlisted or 0 }}</div>
+        <div class="sum-label">Shortlisted</div>
+    </div>
+    <div class="sum-tile">
+        <div class="sum-val">{{ summary.hired or 0 }}</div>
+        <div class="sum-label">Hired</div>
+    </div>
+</div>
+
+<!-- Charts -->
+<div class="charts-row">
+    <div class="chart-card">
+        <div class="chart-title">🔄 Hiring Funnel</div>
+        {% set max_funnel = [funnel.applied, funnel.shortlisted, funnel.interview, funnel.hired, funnel.rejected] | max %}
+        {% set funnel_colors = {'applied': '#ff2d78', 'shortlisted': '#F59E0B', 'interview': '#8B5CF6', 'hired': '#10B981', 'rejected': '#EF4444'} %}
+        <div class="funnel-bars">
+            {% for stage, count in funnel.items() %}
+            <div class="funnel-row">
+                <div class="funnel-label">{{ stage }}</div>
+                <div class="funnel-track">
+                    <div class="funnel-fill" style="width:{{ ((count / max_funnel * 100) if max_funnel > 0 else 0)|round }}%;background:{{ funnel_colors.get(stage, '#6B7280') }}">
+                        {% if count > 0 %}{{ count }}{% endif %}
+                    </div>
+                </div>
+                <div class="funnel-count">{{ count }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="chart-card">
+        <div class="chart-title">🛠️ Top Skills in Demand</div>
+        {% if top_skills %}
+        {% set max_skill = top_skills[0].count if top_skills else 1 %}
+        <div class="skills-list">
+            {% for item in top_skills[:8] %}
+            <div class="skill-row">
+                <div class="skill-name">{{ item.skill }}</div>
+                <div class="skill-track">
+                    <div class="skill-fill" style="width:{{ ((item.count / max_skill * 100) if max_skill > 0 else 0)|round }}%"></div>
+                </div>
+                <div class="skill-count">{{ item.count }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div style="color:var(--muted);font-size:0.84rem;text-align:center;padding:30px 0">No jobs with skills yet.</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Recent Rankings -->
+<div class="full-card">
+    <div class="chart-title">📋 Recent Rankings</div>
+    {% if recent_rankings %}
+    <table class="rankings-table">
+        <thead>
+            <tr>
+                <th>Job Position</th>
+                <th>Candidates Ranked</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in recent_rankings %}
+            <tr>
+                <td style="font-weight:600;color:var(--text)">{{ r.job_title }}</td>
+                <td>{{ r.total_candidates }}</td>
+                <td>{{ r.created_at[:10] if r.created_at else '' }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="color:var(--muted);font-size:0.84rem;text-align:center;padding:30px 0">No rankings run yet.</div>
+    {% endif %}
+</div>
+{% endblock %}
